@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\NewBiodata;
 use App\Models\MemberComment;  
-use App\Models\Area; 
+// use App\Models\Area; 
+use App\Models\{Zone, Area, Division};
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class Biodata2Controller extends Controller
@@ -75,37 +77,59 @@ class Biodata2Controller extends Controller
     //         ], 500);
     //     }
     // }
+    // public function index(Request $request)
+    // {
+    //     try {
+    //         $sortable = ['id', 'fno', 'servno', 'sname', 'fname', 'rank', 'sex', 'zone', 'area'];
+
+    //         $biodata = NewBiodata::query()
+    //             ->select('new_biodatas.*')
+    //             ->addSelect([
+    //                 'latest_status' => MemberComment::select('status')
+    //                     ->whereColumn('member_comments.fno', 'new_biodatas.fno')
+    //                     ->whereNotNull('status')
+    //                     ->orderByDesc('id')
+    //                     ->limit(1),
+    //             ])
+    //             ->when($request->search, function ($query, $search) {
+    //                 $query->where(function ($q) use ($search) {
+    //                     $q->where('sname', 'like', "%{$search}%")
+    //                     ->orWhere('fname', 'like', "%{$search}%")
+    //                     ->orWhere('fno',   'like', "%{$search}%")
+    //                     ->orWhere('sno',   'like', "%{$search}%");
+    //                 });
+    //             })
+    //             ->when(
+    //                 in_array($request->sort_by, $sortable, true),
+    //                 fn ($query) => $query->orderBy(
+    //                     $request->sort_by,
+    //                     $request->sort_direction === 'desc' ? 'desc' : 'asc'
+    //                 )
+    //             )
+    //             ->orderBy('id')          // stable order so pages don't repeat or skip rows
+    //             ->paginate(100);
+
+    //         return response()->json([
+    //             'data' => $this->maskCollection($biodata->items()),
+    //             'meta' => [
+    //                 'current_page' => $biodata->currentPage(),
+    //                 'last_page'    => $biodata->lastPage(),
+    //                 'per_page'     => $biodata->perPage(),
+    //                 'total'        => $biodata->total(),
+    //             ],
+    //         ]);
+    //     } catch (\Exception $e) {
+    //         return response()->json([
+    //             'error'   => 'An error occurred while fetching records.',
+    //             'message' => $e->getMessage(),
+    //         ], 500);
+    //     }
+    // }
+
     public function index(Request $request)
     {
         try {
-            $sortable = ['id', 'fno', 'servno', 'sname', 'fname', 'rank', 'sex', 'zone', 'area'];
-
-            $biodata = NewBiodata::query()
-                ->select('new_biodatas.*')
-                ->addSelect([
-                    'latest_status' => MemberComment::select('status')
-                        ->whereColumn('member_comments.fno', 'new_biodatas.fno')
-                        ->whereNotNull('status')
-                        ->orderByDesc('id')
-                        ->limit(1),
-                ])
-                ->when($request->search, function ($query, $search) {
-                    $query->where(function ($q) use ($search) {
-                        $q->where('sname', 'like', "%{$search}%")
-                        ->orWhere('fname', 'like', "%{$search}%")
-                        ->orWhere('fno',   'like', "%{$search}%")
-                        ->orWhere('sno',   'like', "%{$search}%");
-                    });
-                })
-                ->when(
-                    in_array($request->sort_by, $sortable, true),
-                    fn ($query) => $query->orderBy(
-                        $request->sort_by,
-                        $request->sort_direction === 'desc' ? 'desc' : 'asc'
-                    )
-                )
-                ->orderBy('id')          // stable order so pages don't repeat or skip rows
-                ->paginate(100);
+            $biodata = $this->applySort($this->filteredQuery($request), $request)->paginate(100);
 
             return response()->json([
                 'data' => $this->maskCollection($biodata->items()),
@@ -255,18 +279,28 @@ class Biodata2Controller extends Controller
     //         'total' => $biodata->count(),
     //     ]);
     // }
-    public function getAllRecords()
+    // public function getAllRecords()
+    // {
+    //     $biodata = NewBiodata::query()
+    //         ->select('new_biodatas.*')
+    //         ->addSelect(['latest_status' => MemberComment::select('status')
+    //             ->whereColumn('member_comments.fno', 'new_biodatas.fno')
+    //             ->whereNotNull('status')
+    //             ->orderByDesc('id')
+    //             ->limit(1)])
+    //         // ->visibleTo($this->actor())   // keep this line once you add the zonal/area/divisional admin scope
+    //         ->orderBy('id')
+    //         ->get();
+
+    //     return response()->json([
+    //         'data'  => $this->maskCollection($biodata),
+    //         'total' => $biodata->count(),
+    //     ]);
+    // }
+
+    public function getAllRecords(Request $request)
     {
-        $biodata = NewBiodata::query()
-            ->select('new_biodatas.*')
-            ->addSelect(['latest_status' => MemberComment::select('status')
-                ->whereColumn('member_comments.fno', 'new_biodatas.fno')
-                ->whereNotNull('status')
-                ->orderByDesc('id')
-                ->limit(1)])
-            // ->visibleTo($this->actor())   // keep this line once you add the zonal/area/divisional admin scope
-            ->orderBy('id')
-            ->get();
+        $biodata = $this->applySort($this->filteredQuery($request), $request)->get();
 
         return response()->json([
             'data'  => $this->maskCollection($biodata),
@@ -357,4 +391,65 @@ class Biodata2Controller extends Controller
 
         return response()->json(['added' => count($rows)]);
     }
+
+    /** Shared by the list and the export so both always agree. */
+    private function filteredQuery(Request $request)
+    {
+        $id = fn (string $key) => preg_match('/^(\d+|none)$/', (string) $request->input($key))
+            ? $request->input($key) : null;
+
+        $zone = $id('zone');
+        $area = $id('area');
+        $division = $id('division');
+
+        return NewBiodata::query()
+            // ->visibleTo($this->actor())      // keep once the zonal/area/divisional admin scope is in
+            ->select('new_biodatas.*')
+            ->addSelect(['latest_status' => MemberComment::select('status')
+                ->whereColumn('member_comments.fno', 'new_biodatas.fno')
+                ->whereNotNull('status')
+                ->orderByDesc('id')
+                ->limit(1)])
+            ->when($request->search, function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('sname', 'like', "%{$search}%")
+                    ->orWhere('fname', 'like', "%{$search}%")
+                    ->orWhere('fno',   'like', "%{$search}%")
+                    ->orWhere('sno',   'like', "%{$search}%");
+                });
+            })
+            ->when($zone, fn ($query) => $zone === 'none'
+                ? $query->whereNull('zone')->whereNull('area')
+                : $query->where(fn ($w) => $w
+                    ->where('zone', $zone)
+                    ->orWhereIn('area', Area::where('zone_id', $zone)->pluck('id'))))
+            ->when($area, fn ($query) => $area === 'none'
+                ? $query->whereNull('area')
+                : $query->where('area', $area))
+            ->when($division, fn ($query) => $division === 'none'
+                ? $query->whereNull('city')
+                : $query->where('city', $division));
+    }
+
+    private function applySort($query, Request $request)
+    {
+        $dir = $request->sort_direction === 'desc' ? 'desc' : 'asc';
+        $by  = $request->sort_by;
+
+        // zone / area / city are stored as IDs, so sort by the NAME they point to
+        $byName = ['zone' => Zone::class, 'area' => Area::class, 'city' => Division::class];
+
+        if (isset($byName[$by])) {
+            $table = (new $byName[$by])->getTable();
+            $query->orderBy(
+                DB::table($table)->select('name')->whereColumn("{$table}.id", "new_biodatas.{$by}"),
+                $dir
+            );
+        } elseif (in_array($by, ['fno', 'servno', 'sname', 'rank', 'sex', 'latest_status'], true)) {
+            $query->orderBy($by, $dir);
+        }
+
+        return $query->orderBy('id');   // stable paging
+    }
+
 }

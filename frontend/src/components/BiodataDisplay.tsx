@@ -133,6 +133,55 @@ const BiodataDisplay: React.FC = () => {
   const [bulkStatus, setBulkStatus] = useState('');
   const [bulkComment, setBulkComment] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
+
+  const [filterZone, setFilterZone] = useState('');
+  const [filterArea, setFilterArea] = useState('');
+  const [filterDivision, setFilterDivision] = useState('');
+  const [sortBy, setSortBy] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [totalRecords, setTotalRecords] = useState(0);
+
+  const hasFilters = !!(filterZone || filterArea || filterDivision);
+
+  const areaOptions: any[] =
+    filterZone && filterZone !== 'none'
+      ? zones.find(z => z.id === Number(filterZone))?.areas ?? []
+      : zones.flatMap(z => z.areas ?? []);
+
+  const divisionOptions: any[] =
+    filterArea && filterArea !== 'none'
+      ? areaOptions.find(a => a.id === Number(filterArea))?.divisions ?? []
+      : areaOptions.flatMap(a => a.divisions ?? []);
+
+  const filterParams = () => ({
+    search: search.toUpperCase() || undefined,
+    zone: filterZone || undefined,
+    area: filterArea || undefined,
+    division: filterDivision || undefined,
+    sort_by: sortBy || undefined,
+    sort_direction: sortBy ? sortDir : undefined,
+  });
+
+  const onZoneFilter = (v: string) => { setFilterZone(v); setFilterArea(''); setFilterDivision(''); setCurrentPage(1); };
+  const onAreaFilter = (v: string) => { setFilterArea(v); setFilterDivision(''); setCurrentPage(1); };
+  const onDivisionFilter = (v: string) => { setFilterDivision(v); setCurrentPage(1); };
+  const clearFilters = () => { setFilterZone(''); setFilterArea(''); setFilterDivision(''); setCurrentPage(1); };
+
+  const toggleSort = (key: string) => {
+    if (sortBy === key) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
+    else { setSortBy(key); setSortDir('asc'); }
+    setCurrentPage(1);
+  };
+
+  const sortTh = (key: string, label: string) => (
+    <th
+      onClick={() => toggleSort(key)}
+      className="px-3 py-3 text-left font-semibold border-b border-gray-200 whitespace-nowrap cursor-pointer select-none hover:text-gray-800"
+    >
+      {label}
+      <span className="ml-1 text-[0.6rem]">{sortBy === key ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span>
+    </th>
+  );
   
 
   const formatRecord = (record: any) => ({
@@ -165,12 +214,16 @@ const BiodataDisplay: React.FC = () => {
       setError(null);
 
       const [recordsRes, zonesRes] = await Promise.all([
+        // axios.get<ApiResponse>('https://sosafe.onrender.com/api/biodata2', {
+        //   params: {
+        //     page: currentPage,
+        //     per_page: perPage,
+        //     search: search.toUpperCase() || undefined,
+        //   },
+        //   headers: { Authorization: `Bearer ${token}` },
+        // }),
         axios.get<ApiResponse>('https://sosafe.onrender.com/api/biodata2', {
-          params: {
-            page: currentPage,
-            per_page: perPage,
-            search: search.toUpperCase() || undefined,
-          },
+          params: { page: currentPage, per_page: perPage, ...filterParams() },
           headers: { Authorization: `Bearer ${token}` },
         }),
         axios.get('https://sosafe.onrender.com/api/zones', {
@@ -180,6 +233,7 @@ const BiodataDisplay: React.FC = () => {
 
       setRecords(recordsRes.data.data);
       setTotalPages(recordsRes.data.meta.last_page);
+      setTotalRecords(recordsRes.data.meta.total);
 
       setZones(zonesRes?.data);
 
@@ -195,7 +249,9 @@ const BiodataDisplay: React.FC = () => {
     }
   };
 
-  useEffect(() => { fetchRecords(); }, [currentPage, search]);
+  // useEffect(() => { fetchRecords(); }, [currentPage, search]);
+  useEffect(() => { fetchRecords(); },
+  [currentPage, search, filterZone, filterArea, filterDivision, sortBy, sortDir]);
 
   const fetchSingleRecord = async (id: number): Promise<void> => {
     try {
@@ -230,7 +286,11 @@ const BiodataDisplay: React.FC = () => {
       // ]);
 
       const [recordsRes, zonesRes] = await Promise.all([
+        // axios.get<AllRecordsResponse>('https://sosafe.onrender.com/api/biodata2-export', {
+        //   headers: { Authorization: `Bearer ${token}` },
+        // }),
         axios.get<AllRecordsResponse>('https://sosafe.onrender.com/api/biodata2-export', {
+          params: filterParams(),
           headers: { Authorization: `Bearer ${token}` },
         }),
         axios.get('https://sosafe.onrender.com/api/zones', {
@@ -243,11 +303,22 @@ const BiodataDisplay: React.FC = () => {
 
       const { zoneMap, areaMap, divisionMap } = buildLocationMaps(zonesRes?.data);
 
-      const formatted = recordsRes.data.data
-        .slice()
-        .sort((a: any, b: any) => {
-          return a.id - b.id;
+      const areaParent: Record<number, number> = {};
+      const divisionParent: Record<number, { areaId: number; zoneId: number }> = {};
+      (zonesRes?.data ?? []).forEach((z: any) =>
+        (z.areas ?? []).forEach((a: any) => {
+          areaParent[a.id] = z.id;
+          (a.divisions ?? []).forEach((d: any) => {
+            divisionParent[d.id] = { areaId: a.id, zoneId: z.id };
+          });
         })
+      );
+
+      // const formatted = recordsRes.data.data
+      //   .slice()
+      //   .sort((a: any, b: any) => {
+      //     return a.id - b.id;
+      //   })
         // .map((row: any) => ({
         //   ...row,
         //   dob: safeDateFormat(row.dob),
@@ -258,22 +329,44 @@ const BiodataDisplay: React.FC = () => {
         //   created_at: safeDateFormat(row.created_at),
         //   updated_at: safeDateFormat(row.updated_at),
         // }));
-        .map(({ latest_status, ...row }: any) => ({
-          ...row,
-          dob: safeDateFormat(row.dob),
-          enlisted: safeDateFormat(row.enlisted),
-          zone: zoneMap[row.zone] || '',
-          area: areaMap[row.area] || '',
-          city: divisionMap[row.city] || '',
-          status: latest_status ?? 'active',
-          created_at: safeDateFormat(row.created_at),
-          updated_at: safeDateFormat(row.updated_at),
-        }));
+        // .map(({ latest_status, ...row }: any) => ({
+        //   ...row,
+        //   dob: safeDateFormat(row.dob),
+        //   enlisted: safeDateFormat(row.enlisted),
+        //   zone: zoneMap[row.zone] || '',
+        //   area: areaMap[row.area] || '',
+        //   city: divisionMap[row.city] || '',
+        //   status: latest_status ?? 'active',
+        //   created_at: safeDateFormat(row.created_at),
+        //   updated_at: safeDateFormat(row.updated_at),
+        // }));
+
+      const formatted = recordsRes.data.data
+        .slice()
+        .sort((a: any, b: any) => a.id - b.id)
+        .map(({ latest_status, city, zone, area, ...row }: any) => {
+          const divisionId = city ? Number(city) : null;
+          const areaId = area ? Number(area) : (divisionId ? divisionParent[divisionId]?.areaId : null);
+          const zoneId = zone ? Number(zone) : (areaId ? areaParent[areaId] : null);
+
+          return {
+            ...row,
+            dob: safeDateFormat(row.dob),
+            enlisted: safeDateFormat(row.enlisted),
+            zone: zoneId ? zoneMap[zoneId] ?? '' : '',
+            area: areaId ? areaMap[areaId] ?? '' : '',
+            division: divisionId ? divisionMap[divisionId] ?? '' : '',
+            status: latest_status ?? 'active',
+            created_at: safeDateFormat(row.created_at),
+            updated_at: safeDateFormat(row.updated_at),
+          };
+        });  
 
       const worksheet = XLSX.utils.json_to_sheet(formatted);
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Biodata Records');
-      XLSX.writeFile(workbook, 'biodata_records.xlsx');
+      // XLSX.writeFile(workbook, 'biodata_records.xlsx');
+      XLSX.writeFile(workbook, hasFilters ? 'biodata_filtered.xlsx' : 'biodata_records.xlsx');
     } catch {
       setError('Failed to fetch all records. Please try again.');
     } finally {
@@ -418,6 +511,22 @@ const BiodataDisplay: React.FC = () => {
     }
   };
 
+  const divisionsOf = (areaId: number | string | null) =>
+    zones.flatMap(z => z.areas ?? []).find((a: any) => a.id === Number(areaId))?.divisions ?? [];
+
+  const handleDivisionChange = async (record: BiodataRecord, divisionId: string) => {
+    const patch = { city: divisionId ? Number(divisionId) : null };
+    setRecords(rs => rs.map(r => (r.id === record.id ? { ...r, ...patch } : r)));
+    try {
+      await axios.put(`https://sosafe.onrender.com/api/biodata2/${record.id}`, patch, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch {
+      setError('Failed to save division. Please try again.');
+      fetchRecords();
+    }
+  };
+
   const loadComments = async (id: number) =>
     setComments((await axios.get(`${api}/${id}/comments`, auth)).data);
 
@@ -488,8 +597,10 @@ const BiodataDisplay: React.FC = () => {
             onClick={fetchAllRecords}
             className="flex items-center px-4 py-2 bg-[#006838] text-white rounded-lg hover:bg-green-600 transition-colors"
           >
+            {/* <Download className="h-4 w-4 mr-2" />
+            Download All Records */}
             <Download className="h-4 w-4 mr-2" />
-            Download All Records
+            {hasFilters || search ? `Download Filtered (${totalRecords.toLocaleString()})` : 'Download All Records'}
           </button>
         </div>
 
@@ -505,6 +616,37 @@ const BiodataDisplay: React.FC = () => {
               className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
             />
           </div>
+        </div>
+
+        <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+          <select value={filterZone} onChange={e => onZoneFilter(e.target.value)}
+                  className="border border-gray-300 rounded-lg px-3 py-2 bg-white">
+            <option value="">All zones</option>
+            <option value="none">Unassigned</option>
+            {zones.map((z: any) => <option key={z.id} value={z.id}>{z.name}</option>)}
+          </select>
+
+          <select value={filterArea} onChange={e => onAreaFilter(e.target.value)}
+                  className="border border-gray-300 rounded-lg px-3 py-2 bg-white">
+            <option value="">All areas</option>
+            <option value="none">Unassigned</option>
+            {areaOptions.map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+
+          <select value={filterDivision} onChange={e => onDivisionFilter(e.target.value)}
+                  className="border border-gray-300 rounded-lg px-3 py-2 bg-white">
+            <option value="">All divisions</option>
+            <option value="none">Unassigned</option>
+            {divisionOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+
+          {hasFilters && (
+            <button onClick={clearFilters} className="text-[#006838] underline">Clear filters</button>
+          )}
+
+          <span className="ml-auto text-gray-500">
+            <b className="text-gray-900">{totalRecords.toLocaleString()}</b> people
+          </span>
         </div>
 
         {loading ? (
@@ -626,14 +768,24 @@ const BiodataDisplay: React.FC = () => {
                               className="h-4 w-4 accent-[#006838] cursor-pointer"
                             />
                           </th>
-                          <th className="px-3 py-3 text-left font-semibold border-b border-gray-200 whitespace-nowrap">Form No</th>
+                          {/* <th className="px-3 py-3 text-left font-semibold border-b border-gray-200 whitespace-nowrap">Form No</th>
                           <th className="px-3 py-3 text-left font-semibold border-b border-gray-200 whitespace-nowrap">Service No</th>
                           <th className="px-3 py-3 text-left font-semibold border-b border-gray-200">Name</th>
                           <th className="px-3 py-3 text-left font-semibold border-b border-gray-200">Rank</th>
                           <th className="px-3 py-3 text-left font-semibold border-b border-gray-200">Sex</th>
                           <th className="px-3 py-3 text-left font-semibold border-b border-gray-200">Zone</th>
                           <th className="px-3 py-3 text-left font-semibold border-b border-gray-200">Area</th>
-                          <th className="px-3 py-3 text-left font-semibold border-b border-gray-200">Status</th>
+                          <th className="px-3 py-3 text-left font-semibold border-b border-gray-200">Division</th>
+                          <th className="px-3 py-3 text-left font-semibold border-b border-gray-200">Status</th> */}
+                          {sortTh('fno', 'Form No')}
+                          {sortTh('servno', 'Service No')}
+                          {sortTh('sname', 'Name')}
+                          {sortTh('rank', 'Rank')}
+                          {sortTh('sex', 'Sex')}
+                          {sortTh('zone', 'Zone')}
+                          {sortTh('area', 'Area')}
+                          {sortTh('city', 'Division')}
+                          {sortTh('latest_status', 'Status')}
                           <th className="px-3 py-3 text-right font-semibold border-b border-gray-200">Actions</th>
                         </tr>
                       </thead>
@@ -710,6 +862,25 @@ const BiodataDisplay: React.FC = () => {
                                     </optgroup>
                                   ))}
                                 </select>
+                              </td>
+
+                              <td className="px-3 py-2.5 border-b border-gray-100">
+                                {divisionsOf(record.area).length > 0 ? (
+                                  <select
+                                    value={record.city ?? ''}
+                                    onChange={e => handleDivisionChange(record, e.target.value)}
+                                    className={`w-40 border rounded-lg px-2 py-1.5 text-xs outline-none bg-white
+                                      focus:border-[#006838] focus:ring-2 focus:ring-green-100
+                                      ${record.city ? 'border-gray-300 text-gray-900' : 'border-dashed border-gray-300 text-gray-400'}`}
+                                  >
+                                    <option value="">Select division…</option>
+                                    {divisionsOf(record.area).map((d: any) => (
+                                      <option key={d.id} value={d.id}>{d.name}</option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <span className="text-gray-300">—</span>
+                                )}
                               </td>
 
                               <td className="px-3 py-2.5 border-b border-gray-100 whitespace-nowrap">

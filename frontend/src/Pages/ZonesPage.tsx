@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import SideBar from '../components/SideBar';
+import * as XLSX from 'xlsx';
 
 interface Division { id: number; name: string; area_id?: number; }
 interface Area     { id: number; name: string; zone_id?: number; divisions?: Division[]; }
@@ -24,6 +25,7 @@ const PlusIcon  = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColo
 const EditIcon  = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3"><path d="M14.5 2.5a2.121 2.121 0 0 1 3 3L6 17H3v-3L14.5 2.5z"/></svg>;
 const TrashIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3"><polyline points="5 7 15 7"/><path d="M8 7V4h4v3"/><rect x="4" y="7" width="12" height="10" rx="2"/></svg>;
 const SpinIcon  = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-4 h-4 animate-spin"><path d="M12 2a10 10 0 0 1 10 10"/></svg>;
+const DownloadIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="M10 3v10"/><polyline points="6 9 10 13 14 9"/><path d="M3 16h14"/></svg>;
 
 const ZoneAreaDivisionTable: React.FC = () => {
   const { token, user } = useAuth();
@@ -105,6 +107,53 @@ const ZoneAreaDivisionTable: React.FC = () => {
   const typeLabel      = { zone: 'Zone', area: 'Area', division: 'Division' } as const;
   const typeEmoji      = { zone: '🗺️',  area: '📍',   division: '🏢'       } as const;
 
+  const exportLocations = () => {
+    type Row = Record<string, string | number>;
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+    const allRows: Row[] = [];
+    const zoneRows: Row[] = [];
+    const areaRows: Row[] = [];
+    const divisionRows: Row[] = [];
+
+    [...zones].sort(byName).forEach(z => {
+      const areas = [...(z.areas ?? [])].sort(byName);
+      zoneRows.push({ 'Zone ID': z.id, Zone: z.name, 'No. of Areas': areas.length });
+
+      if (!areas.length) {
+        allRows.push({ Zone: z.name, Area: '', Division: '', 'Zone ID': z.id, 'Area ID': '', 'Division ID': '' });
+      }
+
+      areas.forEach(a => {
+        const divisions = [...(a.divisions ?? [])].sort(byName);
+        areaRows.push({ 'Area ID': a.id, Area: a.name, 'Zone ID': z.id, Zone: z.name, 'No. of Divisions': divisions.length });
+
+        if (!divisions.length) {
+          allRows.push({ Zone: z.name, Area: a.name, Division: '', 'Zone ID': z.id, 'Area ID': a.id, 'Division ID': '' });
+        }
+
+        divisions.forEach(d => {
+          divisionRows.push({ 'Division ID': d.id, Division: d.name, 'Area ID': a.id, Area: a.name, 'Zone ID': z.id, Zone: z.name });
+          allRows.push({ Zone: z.name, Area: a.name, Division: d.name, 'Zone ID': z.id, 'Area ID': a.id, 'Division ID': d.id });
+        });
+      });
+    });
+
+    const makeSheet = (rows: Row[], widths: number[]) => {
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws['!cols'] = widths.map(wch => ({ wch }));
+      return ws;
+    };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, makeSheet(allRows,      [24, 28, 24, 10, 10, 12]), 'All Locations');
+    XLSX.utils.book_append_sheet(wb, makeSheet(zoneRows,     [10, 24, 14]),             'Zones');
+    XLSX.utils.book_append_sheet(wb, makeSheet(areaRows,     [10, 28, 10, 24, 16]),     'Areas');
+    XLSX.utils.book_append_sheet(wb, makeSheet(divisionRows, [12, 24, 10, 28, 10, 24]), 'Divisions');
+
+    XLSX.writeFile(wb, `zones_areas_divisions_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   return (
     <div className="flex h-screen bg-green-50">
       <SideBar />
@@ -120,14 +169,32 @@ const ZoneAreaDivisionTable: React.FC = () => {
               </p>
               <h1 className="text-2xl font-bold text-green-900">Zone, Area &amp; Division</h1>
             </div>
-            {isSuperAdmin && (
+            {/* {isSuperAdmin && (
               <button
                 onClick={() => openAdd('zone')}
                 className="flex items-center gap-2 bg-[#006838] hover:bg-[#004d28] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors shadow-sm"
               >
                 <PlusIcon /> Add New Zone
               </button>
-            )}
+            )} */}
+            <div className="flex items-center gap-2.5">
+              <button
+                onClick={exportLocations}
+                disabled={loading || zones.length === 0}
+                className="flex items-center gap-2 text-[#006838] border border-green-300 hover:bg-green-50 hover:border-[#006838] text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <DownloadIcon /> Export to Excel
+              </button>
+
+              {isSuperAdmin && (
+                <button
+                  onClick={() => openAdd('zone')}
+                  className="flex items-center gap-2 bg-[#006838] hover:bg-[#004d28] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors shadow-sm"
+                >
+                  <PlusIcon /> Add New Zone
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Error banner */}
