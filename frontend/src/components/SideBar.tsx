@@ -152,6 +152,7 @@ const SideBar: React.FC = () => {
                   Assign User
                 </NavLink>
               </li>)}
+            {user?.role === 'superadmin' && (  
             <li>
               <NavLink
                 to="/admin/zones"
@@ -164,6 +165,7 @@ const SideBar: React.FC = () => {
                 Zones
               </NavLink>
             </li>
+            )}
             <li>
               <NavLink
                 to="/admin/database"
@@ -176,6 +178,7 @@ const SideBar: React.FC = () => {
                 Database
               </NavLink>
             </li>
+            {user?.role === 'superadmin' && (
             <li>
               <NavLink
                 to="/admin/biometrics"
@@ -188,6 +191,8 @@ const SideBar: React.FC = () => {
                 Biometrics
               </NavLink>
             </li>
+            )}
+            {user?.role === 'superadmin' && (
             <li>
               <NavLink
                 to="/admin/tracking"
@@ -200,6 +205,7 @@ const SideBar: React.FC = () => {
                 Tracking
               </NavLink>
             </li>
+            )}
             <li>
               <button
                 onClick={() => setIsModalOpen(true)}

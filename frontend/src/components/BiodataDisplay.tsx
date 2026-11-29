@@ -602,12 +602,14 @@ const BiodataDisplay: React.FC = () => {
       <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
           <h2 className="text-xl sm:text-2xl font-bold">Biodata Records</h2>
+          {user?.role === 'superadmin' && (
           <button onClick={fetchAllRecords} className="flex items-center justify-center px-4 py-2 bg-[#006838] text-white rounded-lg hover:bg-green-600 transition-colors">
             {/* <Download className="h-4 w-4 mr-2" />
             Download All Records */}
             <Download className="h-4 w-4 mr-2" />
             {hasFilters || search ? `Download Filtered (${totalRecords.toLocaleString()})` : 'Download All Records'}
           </button>
+          )}
         </div>
 
         {/* Search */}
