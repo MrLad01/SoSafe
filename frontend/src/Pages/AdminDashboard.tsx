@@ -21,7 +21,7 @@ const AdminDashboard: React.FC = () => {
               Welcome, <span className="text-yellow-500 shadow-sm p-2">{user?.name}</span>
             </h4>
           </div>
-          <FileUploader />
+         {user?.role === 'superadmin' && ( <FileUploader /> )}
         </div>
       </div>
     </div>
