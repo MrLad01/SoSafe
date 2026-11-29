@@ -511,6 +511,7 @@ const BiodataDisplay: React.FC = () => {
     }
   };
 
+
   const divisionsOf = (areaId: number | string | null) =>
     zones.flatMap(z => z.areas ?? []).find((a: any) => a.id === Number(areaId))?.divisions ?? [];
 
@@ -587,16 +588,21 @@ const BiodataDisplay: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 space-y-4">
-      <div className="bg-white rounded-lg shadow-lg p-6">
+    // <div className="w-full max-w-7xl mx-auto p-4 space-y-4">
+    //   <div className="bg-white rounded-lg shadow-lg p-6">
 
-        {/* Header */}
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold"> Biodata Records </h2>
-          <button
-            onClick={fetchAllRecords}
-            className="flex items-center px-4 py-2 bg-[#006838] text-white rounded-lg hover:bg-green-600 transition-colors"
-          >
+    //     {/* Header */}
+    //     <div className="flex justify-between items-center mb-6">
+    //       <h2 className="text-2xl font-bold"> Biodata Records </h2>
+    //       <button
+    //         onClick={fetchAllRecords}
+    //         className="flex items-center px-4 py-2 bg-[#006838] text-white rounded-lg hover:bg-green-600 transition-colors"
+    //       >
+    <div className="w-full max-w-7xl mx-auto p-2 sm:p-4 space-y-4">
+      <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
+          <h2 className="text-xl sm:text-2xl font-bold">Biodata Records</h2>
+          <button onClick={fetchAllRecords} className="flex items-center justify-center px-4 py-2 bg-[#006838] text-white rounded-lg hover:bg-green-600 transition-colors">
             {/* <Download className="h-4 w-4 mr-2" />
             Download All Records */}
             <Download className="h-4 w-4 mr-2" />
@@ -618,23 +624,30 @@ const BiodataDisplay: React.FC = () => {
           </div>
         </div>
 
+        
         <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
           <select value={filterZone} onChange={e => onZoneFilter(e.target.value)}
-                  className="border border-gray-300 rounded-lg px-3 py-2 bg-white">
+                  // className="border border-gray-300 rounded-lg px-3 py-2 bg-white"
+                  className="w-full sm:w-auto border border-gray-300 rounded-lg px-3 py-2 bg-white"
+                  >
             <option value="">All zones</option>
             <option value="none">Unassigned</option>
             {zones.map((z: any) => <option key={z.id} value={z.id}>{z.name}</option>)}
           </select>
 
           <select value={filterArea} onChange={e => onAreaFilter(e.target.value)}
-                  className="border border-gray-300 rounded-lg px-3 py-2 bg-white">
+                  // className="border border-gray-300 rounded-lg px-3 py-2 bg-white"
+                  className="w-full sm:w-auto border border-gray-300 rounded-lg px-3 py-2 bg-white"
+                  >
             <option value="">All areas</option>
             <option value="none">Unassigned</option>
             {areaOptions.map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
 
           <select value={filterDivision} onChange={e => onDivisionFilter(e.target.value)}
-                  className="border border-gray-300 rounded-lg px-3 py-2 bg-white">
+                  // className="border border-gray-300 rounded-lg px-3 py-2 bg-white"
+                  className="w-full sm:w-auto border border-gray-300 rounded-lg px-3 py-2 bg-white"
+                  >
             <option value="">All divisions</option>
             <option value="none">Unassigned</option>
             {divisionOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -648,6 +661,7 @@ const BiodataDisplay: React.FC = () => {
             <b className="text-gray-900">{totalRecords.toLocaleString()}</b> people
           </span>
         </div>
+
 
         {loading ? (
           <div className="flex justify-center items-center h-64">
