@@ -22,6 +22,7 @@ use App\Http\Controllers\UserAdminController;
 use App\Http\Controllers\ZoneController;
 use App\Http\Controllers\AreaController;
 use App\Http\Controllers\DivisionController;
+use App\Http\Controllers\MemberController;
 
 /*
 |--------------------------------------------------------------------------
@@ -52,6 +53,7 @@ Route::get('/biodata2/form/{formNo}', [Biodata2Controller::class, 'findByFormNo'
 Route::post('/upload/image', [UserAdminController::class, 'imageUpload']);
 Route::get('/biodata2/form/phone/{phoneNo}', [Biodata2Controller::class, 'findByPhoneNo']);
 
+
 Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     
     // Route::post('user/register', [UserController::class, 'createAdmin']);
@@ -75,6 +77,8 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     Route::post('/bulk-biodata/comment', [Biodata2Controller::class, 'bulkComment']);
 
     Route::get('/biodata2-export', [Biodata2Controller::class, 'getAllRecords']);
+
+    Route::post('/members', [MemberController::class, 'store']);
 
     // ── Excel import (corrected) ──────────────────────────────────────────────
     Route::post('/import',        [ExcelController::class, 'import']);

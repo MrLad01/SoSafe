@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import logo from "../assets/logo.webp";
-import { Fingerprint, Newspaper, UserPlus, Menu, X } from 'lucide-react';
+import { Fingerprint, Newspaper, UserPlus, Menu, X, FilePlus } from 'lucide-react';
 import { Database } from 'lucide-react';
 import { Group } from 'lucide-react';
 import { Info } from 'lucide-react';
@@ -165,6 +165,20 @@ const SideBar: React.FC = () => {
                 Zones
               </NavLink>
             </li>
+            )}
+            {(user?.role === 'superadmin' || user?.role === 'admin') && (
+              <li>
+                <NavLink
+                  to="/admin/add-member"
+                  end
+                  className={({ isActive }) =>
+                    `flex p-2 rounded gap-2 ${isActive ? "bg-green-600" : "hover:bg-green-700 hover:shadow-sm"}`
+                  }
+                >
+                  <FilePlus />
+                  Add Member
+                </NavLink>
+              </li>
             )}
             <li>
               <NavLink

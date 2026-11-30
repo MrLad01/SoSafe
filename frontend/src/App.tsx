@@ -30,6 +30,7 @@ import UnderConstructionPage from "./Pages/UnderConstructionPage";
 import AssignUser from "./Pages/AssignUser";
 import 'rsuite/dist/rsuite-no-reset.min.css';
 import BiometricsPage from './Pages/BiometricsPage';
+import AddMember from './Pages/AddMember';
 
 // ── Tracks page views on every route change ──────────────────────────────────
 function PageViewTracker() {
@@ -124,6 +125,7 @@ function App() {
         <Route path="/admin/database" element={<ProtectedRoute><AdminDatabase /></ProtectedRoute>} />
         <Route path="/admin/zones" element={<ProtectedRoute><ZoneAreaDivisionTable /></ProtectedRoute>} />
         <Route path="/admin/departments" element={<ProtectedRoute><AdminDepartments /></ProtectedRoute>} />
+        <Route path="/admin/add-member" element={<ProtectedRoute><AddMember /></ProtectedRoute>} />
         <Route path="/admin/management-team" element={<ProtectedRoute><AdminManagement /></ProtectedRoute>} />
         <Route path="/admin/news" element={<ProtectedRoute><AdminNews /></ProtectedRoute>} />
         <Route path="/admin/personnel" element={<ProtectedRoute><AdminPersonnel /></ProtectedRoute>} />

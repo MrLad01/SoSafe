@@ -44,7 +44,8 @@ class ImportExcelFile implements ShouldQueue
         ]);
 
         // ── Step 2: truncate BEFORE building lookups (correct model) ──
-        NewBiodata::truncate();
+        // NewBiodata::truncate();
+        NewBiodata::where(fn ($q) => $q->whereNull('source')->orWhere('source', '<>', 'manual'))->delete();
 
         // ── Step 3: build normalised lookups ONCE ──
         $meta = $this->buildNormalisedLookups();

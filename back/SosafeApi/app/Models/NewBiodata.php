@@ -35,6 +35,7 @@ class NewBiodata extends Model
         'nokno',
         'captured',
         'qualification',
+        'source'
     ];
 
     protected $casts = [
