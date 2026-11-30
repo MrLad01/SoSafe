@@ -15,6 +15,13 @@ const empty = {
 };
 type Form = typeof empty;
 
+  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <section className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
+      <h3 className="font-semibold text-gray-800 mb-4">{title}</h3>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{children}</div>
+    </section>
+  );
+
 const AddMember: React.FC = () => {
   const { token } = useAuth();
   const headers = { Authorization: `Bearer ${token}` };
@@ -82,12 +89,12 @@ const AddMember: React.FC = () => {
     </div>
   );
 
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <section className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-      <h3 className="font-semibold text-gray-800 mb-4">{title}</h3>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{children}</div>
-    </section>
-  );
+//   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+//     <section className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
+//       <h3 className="font-semibold text-gray-800 mb-4">{title}</h3>
+//       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{children}</div>
+//     </section>
+//   );
 
   return (
     <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-gray-100">
