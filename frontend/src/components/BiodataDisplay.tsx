@@ -417,6 +417,9 @@ const BiodataDisplay: React.FC = () => {
     if (!selectedRecord) return;
     const form = { ...selectedRecord };
 
+    axios.post('https://sosafe.onrender.com/api/audit/event',
+    { action: 'person.edit_open', id: selectedRecord.id }, auth).catch(() => {});
+
     if (form.area && (!form.zone || form.zone === '' || form.zone === 0)) {
       const parentZone = zones.find(z =>
         z.areas?.some((a: any) => a.id === Number(form.area))
@@ -1027,11 +1030,11 @@ const BiodataDisplay: React.FC = () => {
                 {/* Restricted fields */}
                 {([
                   { key: 'fno', label: 'Form No' },
-                  { key: 'sname', label: 'Surname' },
                   { key: 'dob', label: 'Date of Birth' },
-                  { key: 'nok', label: 'Next of Kin' },
-                  { key: 'relation', label: 'Relationship' },
-                  { key: 'nokno', label: 'NOK Phone' },
+                  // { key: 'sname', label: 'Surname' },
+                  // { key: 'nok', label: 'Next of Kin' },
+                  // { key: 'relation', label: 'Relationship' },
+                  // { key: 'nokno', label: 'NOK Phone' },
                 ] as const).map(({ key, label }) => (
                   <div key={key} className="space-y-1">
                     <label className="font-medium text-gray-500 flex items-center gap-1">
@@ -1126,7 +1129,7 @@ const BiodataDisplay: React.FC = () => {
                   <div className="space-y-2">
                     <label className="font-medium text-gray-500 text-[0.8rem]">Photo</label>
                     {(editForm as any).captured && (editForm as any).captured !== '' ? (
-                      <div className="relative w-32 h-32 group">
+                      <div className="relative w-32 h-32 group" aria-disabled={true}>
                         <img
                           src={(editForm as any).captured}
                           alt="User photo"
@@ -1143,6 +1146,7 @@ const BiodataDisplay: React.FC = () => {
                       <div
                         onClick={ () => navigate('/admin/biometrics') }
                         className="flex flex-col items-center justify-center w-32 h-32 rounded-lg border-2 border-dashed border-gray-200 bg-gray-50 text-gray-400 gap-2 cursor-pointer hover:border-green-300 hover:bg-green-50 transition-colors"
+                        aria-disabled={true}
                       >
                         <UserIcon className="w-10 h-10 opacity-30" />
                         <span className="text-[11px] text-center leading-tight">Click to upload photo</span>
@@ -1151,7 +1155,7 @@ const BiodataDisplay: React.FC = () => {
                   </div>
 
                   {/* Fingerprint scan */}
-                  <div className="space-y-2">
+                  <div className="space-y-2" aria-disabled={true}>
                     <label className="font-medium text-gray-500 text-[0.8rem]">Fingerprint</label>
                     {(selectedRecord as any).fingerprint_template ? (
                       <div className="flex flex-col items-center justify-center w-32 h-32 rounded-lg border border-green-200 bg-green-50 gap-2">

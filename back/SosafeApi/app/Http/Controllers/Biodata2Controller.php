@@ -9,6 +9,7 @@ use App\Models\{Zone, Area, Division};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use App\Support\Audit;
 
 class Biodata2Controller extends Controller
 {
@@ -131,6 +132,8 @@ class Biodata2Controller extends Controller
         try {
             $biodata = $this->applySort($this->filteredQuery($request), $request)->paginate(100);
 
+            Audit::log($request->filled('search') ? 'person.search' : 'person.list', 'success', null, array_filter(['search' => $request->search, 'zone' => $request->zone, 'area' => $request->area, 'division' => $request->division, 'page' => $request->page, 'results' => $biodata->total()]));
+
             return response()->json([
                 'data' => $this->maskCollection($biodata->items()),
                 'meta' => [
@@ -166,41 +169,103 @@ class Biodata2Controller extends Controller
     //     return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
     // }
 
+    // public function show($id)
+    // {
+    //     try {
+    //         $biodata = $this->findVisible($id);
+    //         return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
+    //     } catch (ModelNotFoundException) {
+    //         return response()->json([
+    //             'Status'  => 'Error',
+    //             'Message' => "Biodata with ID {$id} not found",
+    //         ], 404);
+    //     } catch (\Throwable $e) {
+    //         return response()->json([
+    //             'error' => $e->getMessage(),
+    //             'at'    => basename($e->getFile()) . ':' . $e->getLine(),
+    //         ], 500);
+    //     }
+    // }
+
     public function show($id)
     {
         try {
             $biodata = $this->findVisible($id);
             return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
         } catch (ModelNotFoundException) {
-            return response()->json([
-                'Status'  => 'Error',
-                'Message' => "Biodata with ID {$id} not found",
-            ], 404);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'error' => $e->getMessage(),
-                'at'    => basename($e->getFile()) . ':' . $e->getLine(),
-            ], 500);
+            return response()->json(['Status' => 'Error', 'Message' => "Biodata with ID {$id} not found"], 404);
         }
+
+        Audit::log('person.view', 'success', $biodata);
+        return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
     }
 
+    // public function update(Request $request, $id)
+    // {
+    //     try {
+    //         // $biodata = NewBiodata::findOrFail($id);
+    //         $this->findVisible($id);
+    //         return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
+    //     } catch (ModelNotFoundException) {
+    //         return response()->json([
+    //             'Status'  => 'Error',
+    //             'Message' => "Biodata with ID {$id} not found",
+    //         ], 404);
+    //     }
+
+    //     // Fields only superadmin can change
+    //     // $restrictedFields = ['fno', 'sname', 'dob', 'nok', 'relation', 'nokno'];
+    //     $restrictedFields = ['fno', 'sname', 'dob'];
+
+        
+    //     $data = $request->only([
+    //         'fno', 'sname', 'fname', 'oname', 'dob',
+    //         'address', 'phone', 'nin', 'sex',
+    //         'city', 'zone', 'area',
+    //         'servno', 'position', 'enlisted',
+    //         'rank', 'nok', 'relation', 'nokno',
+    //         'qualification',
+    //     ]);
+            
+    //     if ($this->isScoped()) {
+    //         $actor = $this->actor();
+    //         $ok = $actor->role === 'zonal_admin'
+    //             && !empty($data['area'])
+    //             && Area::where('id', $data['area'])->where('zone_id', $actor->zone_id)->exists();
+
+    //         if ($ok) {
+    //             $data['zone'] = $actor->zone_id;
+    //             $data['city'] = null;
+    //         } else {
+    //             unset($data['zone'], $data['area'], $data['city']);
+    //         }
+    //     }
+
+    //     // Strip restricted fields if the user is not a superadmin
+    //     if (!$this->canSeeDob()) {  
+    //         foreach ($restrictedFields as $field) {
+    //             unset($data[$field]);
+    //         }
+    //     }
+
+    //     $biodata->update($data);
+
+    //     return response()->json([
+    //         'Status'  => 'Success',
+    //         'Message' => 'Record updated successfully',
+    //         'data'    => $this->maskRecord($biodata->fresh()->toArray()),
+    //     ]);
+    // }
     public function update(Request $request, $id)
     {
         try {
-            // $biodata = NewBiodata::findOrFail($id);
-            $this->findVisible($id);
-            return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
+            $biodata = $this->findVisible($id);
         } catch (ModelNotFoundException) {
-            return response()->json([
-                'Status'  => 'Error',
-                'Message' => "Biodata with ID {$id} not found",
-            ], 404);
+            return response()->json(['Status' => 'Error', 'Message' => "Biodata with ID {$id} not found"], 404);
         }
 
-        // Fields only superadmin can change
-        $restrictedFields = ['fno', 'sname', 'dob', 'nok', 'relation', 'nokno'];
+        $restrictedFields = ['fno', 'dob'];
 
-        
         $data = $request->only([
             'fno', 'sname', 'fname', 'oname', 'dob',
             'address', 'phone', 'nin', 'sex',
@@ -209,7 +274,8 @@ class Biodata2Controller extends Controller
             'rank', 'nok', 'relation', 'nokno',
             'qualification',
         ]);
-            
+        $blocked = [];   // fields this user tried to change but isn't allowed to
+
         if ($this->isScoped()) {
             $actor = $this->actor();
             $ok = $actor->role === 'zonal_admin'
@@ -218,20 +284,40 @@ class Biodata2Controller extends Controller
 
             if ($ok) {
                 $data['zone'] = $actor->zone_id;
-                $data['city'] = null;
+                if ((string) $data['area'] !== (string) $biodata->getOriginal('area')) {
+                    $data['city'] = null;                       // area moved: division no longer applies
+                } elseif (!empty($data['city'])
+                    && !Division::where('id', $data['city'])->where('area_id', $data['area'])->exists()) {
+                    unset($data['city']);                       // division must belong to the area
+                }
             } else {
+                foreach (['zone', 'area', 'city'] as $f) {
+                    if (array_key_exists($f, $data) && (string) $data[$f] !== (string) $biodata->getOriginal($f)) {
+                        $blocked[] = $f;
+                    }
+                }
                 unset($data['zone'], $data['area'], $data['city']);
             }
         }
 
-        // Strip restricted fields if the user is not a superadmin
-        if (!$this->canSeeDob()) {  
+        if (!$this->canSeeDob()) {
             foreach ($restrictedFields as $field) {
+                if ($field !== 'dob' && array_key_exists($field, $data)
+                    && (string) $data[$field] !== (string) $biodata->getOriginal($field)) {
+                    $blocked[] = $field;
+                }
                 unset($data[$field]);
             }
         }
 
-        $biodata->update($data);
+        $biodata->fill($data);
+        $changes = Audit::nameLocations(Audit::changes($biodata));
+        $biodata->save();
+
+        if ($changes || $blocked) {
+            Audit::log('person.update', $changes ? 'success' : 'denied', $biodata,
+                array_filter(['changes' => $changes, 'blocked_fields' => $blocked]));
+        }
 
         return response()->json([
             'Status'  => 'Success',
@@ -246,6 +332,7 @@ class Biodata2Controller extends Controller
     public function destroy($id)
     {
         if (!$this->canSeeDob()) {
+            Audit::log('person.delete', 'denied', null, ['person_id' => $id]);
             return response()->json([
                 'error' => 'Only superadmins can delete records',
             ], 403);
@@ -261,6 +348,8 @@ class Biodata2Controller extends Controller
         }
 
         $biodata->delete();
+
+        Audit::log('person.delete', 'success', $biodata, ['snapshot' => $biodata->only(['id','fno','sname','fname','oname','zone','area','city','phone','nin'])]);
 
         return response()->json([
             'Status'  => 'Success',
@@ -309,9 +398,18 @@ class Biodata2Controller extends Controller
         return in_array($this->actor()?->role, ['zonal_admin', 'area_admin'], true);
     }
 
+    // private function findVisible($id)
+    // {
+    //     return NewBiodata::visibleTo($this->actor())->findOrFail($id);   // out of scope = 404
+    // }
     private function findVisible($id)
     {
-        return NewBiodata::visibleTo($this->actor())->findOrFail($id);   // out of scope = 404
+        try {
+            return NewBiodata::visibleTo($this->actor())->findOrFail($id);
+        } catch (ModelNotFoundException $e) {
+            Audit::log('person.access_denied', 'denied', null, ['person_id' => $id, 'route' => request()->path()]);
+            throw $e;
+        }
     }
 
     /**
@@ -349,6 +447,8 @@ class Biodata2Controller extends Controller
     public function getAllRecords(Request $request)
     {
         $biodata = $this->applySort($this->filteredQuery($request), $request)->get();
+
+        Audit::log('person.export', 'success', null, array_filter(['search' => $request->search, 'zone' => $request->zone, 'area' => $request->area, 'division' => $request->division, 'rows' => $biodata->count()]));
 
         return response()->json([
             'data'  => $this->maskCollection($biodata),
@@ -389,6 +489,9 @@ class Biodata2Controller extends Controller
             'body'   => $request->body,
             'author' => auth()->guard('admin')->user()?->name,
         ]);
+
+        Audit::log('comment.add', 'success', $m, ['status' => $request->status, 'body' => mb_substr($request->body, 0, 200)]);
+
         return response()->json($c, 201);
     }
 
@@ -404,6 +507,8 @@ class Biodata2Controller extends Controller
 
         $actor = $this->actor();
         if ($this->isScoped() && !($actor->role === 'zonal_admin' && (int) $area->zone_id === (int) $actor->zone_id)) {
+            Audit::log('person.bulk_area', 'denied', null, ['area' => $area->name, 'requested' => count($data['ids'])]);
+
             abort(403, 'You cannot assign people to that area.');
         }
 
@@ -450,6 +555,8 @@ class Biodata2Controller extends Controller
         foreach (array_chunk($rows, 500) as $batch) {
             MemberComment::insert($batch);
         }
+
+        Audit::log('comment.bulk_add', 'success', null, ['status' => $data['status'] ?? null, 'body' => mb_substr($data['body'], 0, 200), 'requested' => count($data['ids']), 'added' => count($rows)]);
 
         return response()->json(['added' => count($rows)]);
     }
@@ -531,6 +638,17 @@ class Biodata2Controller extends Controller
         }
 
         return response()->json($zones->orderBy('name')->get());
+    }
+
+    public function logEvent(Request $request)
+    {
+        $data = $request->validate([
+            'action' => 'required|in:person.edit_open',
+            'id'     => 'required|integer',
+        ]);
+        $m = $this->findVisible($data['id']);
+        Audit::log($data['action'], 'success', $m);
+        return response()->json(['ok' => true]);
     }
 
 }

@@ -12,6 +12,9 @@ use App\Models\AuditTrail;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use App\Models\NewBiodata;
+use App\Models\AuditLog;
+use App\Support\Audit;
+
 
 class UserController extends Controller
 {
@@ -21,6 +24,8 @@ class UserController extends Controller
         $users->update([
             'login_attempt' => 0
         ]);
+
+        Audit::log('admin.reset_all_logins');
 
         return response()->json('Login Attempt reset successful');
     }
@@ -36,6 +41,8 @@ class UserController extends Controller
             'login_attempt' => 0,
             'invalid_login_attempts' => 0
         ]);
+
+        Audit::log('admin.reset_login', 'success', UserAdmin::find($request->id));
 
         return response()->json('Login Attempt reset successful for this user');
     }
@@ -101,10 +108,14 @@ class UserController extends Controller
 
     public function deleteAdmin(Request $request){
         // $data = $this->validate($request);
+        $u = UserAdmin::find($request->id);
 
         $user = UserAdmin::whereId($request->id)->delete();
 
+        Audit::log('admin.delete', 'success', $u, ['email' => $u?->email, 'role' => $u?->role]);
+
         return response()->json('Record deleted successfully', 200);
+
 
     }
 
@@ -169,6 +180,8 @@ class UserController extends Controller
             'password' => Hash::make($request->password),
         ] + $this->scopeFields($request));
 
+        Audit::log('admin.create', 'success', $admin, ['role' => $request->role, 'scope' => $admin->area, 'fno' => $person->fno]);
+
         return response()->json(['message' => 'Admin assigned successfully', 'id' => $admin->id], 201);
     }
 
@@ -183,6 +196,8 @@ class UserController extends Controller
 
         $person = NewBiodata::where('fno', $request->fno)->firstOrFail();
 
+        $before = UserAdmin::find($request->id)?->only(['email','role','area']);
+
         UserAdmin::whereId($request->id)->update([
             'name'  => trim("{$person->fname} {$person->sname}"),
             'email' => $request->email,
@@ -190,7 +205,34 @@ class UserController extends Controller
             'fno'   => $person->fno,
         ] + $this->scopeFields($request));
 
+        Audit::log('admin.update', 'success', UserAdmin::find($request->id), ['from' => $before, 'to' => ['email' => $request->email, 'role' => $request->role, 'scope' => $this->scopeFields($request)['area']]]);
+
         return response()->json(['message' => 'Admin updated successfully']);
+    }
+
+    public function auditLogs(Request $request)
+    {
+        if (auth()->guard('admin')->user()?->role !== 'superadmin') {
+            return response()->json(['error' => 'Forbidden'], 403);
+        }
+
+        $logs = AuditLog::query()
+            ->when($request->action, fn ($q, $v) => $q->where('action', 'like', $v . '%'))
+            ->when($request->status, fn ($q, $v) => $q->where('status', $v))
+            ->when($request->from,   fn ($q, $v) => $q->where('created_at', '>=', $v))
+            ->when($request->to,     fn ($q, $v) => $q->where('created_at', '<', \Carbon\Carbon::parse($v)->addDay()))
+            ->when($request->search, fn ($q, $v) => $q->where(fn ($w) => $w
+                ->where('user_name', 'ilike', "%{$v}%")
+                ->orWhere('user_email', 'ilike', "%{$v}%")
+                ->orWhere('target_label', 'ilike', "%{$v}%")
+                ->orWhere('action', 'ilike', "%{$v}%")))
+            ->orderByDesc('id')
+            ->paginate(50);
+
+        return response()->json([
+            'data' => $logs->items(),
+            'meta' => ['current_page' => $logs->currentPage(), 'last_page' => $logs->lastPage(), 'total' => $logs->total()],
+        ]);
     }
 
 }

@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+use App\Support\Audit;
+
 class MemberController extends Controller
 {
     /** N000001, N000002 ... Must be called inside a transaction. */
@@ -94,6 +96,8 @@ class MemberController extends Controller
                 'nokno'         => $data['nokno'] ?? null,
             ]);
         });
+
+        Audit::log('person.create', 'success', $member);
 
         return response()->json(['message' => 'Member registered', 'data' => $member], 201);
     }

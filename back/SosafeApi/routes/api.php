@@ -63,6 +63,7 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     Route::get('/reset-all', [UserController::class, 'ResetAllLoginAttempt']);
     Route::get('/admins', [UserController::class, 'getAdmins']);
     Route::get('/audit', [UserController::class, 'auditTrail']);
+    Route::get('/audit-logs', [UserController::class, 'auditLogs']);   
 
     // Route::get('/biodata2',       [Biodata2Controller::class, 'index']);
     // Route::get('/biodata2/{id}',  [Biodata2Controller::class, 'show']);
@@ -178,4 +179,6 @@ Route::middleware([JwtMiddleware::class, 'role:admin,zonal_admin,area_admin'])->
     Route::post('/bulk-biodata/area',      [Biodata2Controller::class, 'bulkAssignArea']);
     Route::post('/bulk-biodata/comment',   [Biodata2Controller::class, 'bulkComment']);
     Route::get('/biodata2-export',         [Biodata2Controller::class, 'getAllRecords']);
+
+    Route::post('/audit/event', [Biodata2Controller::class, 'logEvent']);
 });

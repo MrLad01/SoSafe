@@ -44,17 +44,24 @@ function osBrowser()
     return $osBrowser;
 }
 
-function auditTrail($action,$status,$user=null)
-{
+// function auditTrail($action,$status,$user=null)
+// {
      
-    $audit = new auditTrail();
-    $audit->user = auth()->user()->name ?? auth()->guard('admin')->user()->name ?? $user;
-    $audit->action = $action;
-    $audit->ip_address = getRealIP();
-    $audit->ip_info = json_encode(getIpInfo());
-    $audit->os_browser = json_encode(osBrowser());
-    $audit->status = $status;
-    $audit->save();
+//     $audit = new auditTrail();
+//     $audit->user = auth()->user()->name ?? auth()->guard('admin')->user()->name ?? $user;
+//     $audit->action = $action;
+//     $audit->ip_address = getRealIP();
+//     $audit->ip_info = json_encode(getIpInfo());
+//     $audit->os_browser = json_encode(osBrowser());
+//     $audit->status = $status;
+//     $audit->save();
 
     
+// }
+
+if (!function_exists('auditTrail')) {
+    function auditTrail(string $action, string $status = 'success', ?string $name = null): void
+    {
+        \App\Support\Audit::log($action, $status, null, $name ? ['name' => $name] : []);
+    }
 }

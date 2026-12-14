@@ -8,6 +8,8 @@ use App\Models\NewBiodata;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
+use App\Support\Audit;
+
 class ExcelController extends Controller
 {
     public function import(Request $request)
@@ -44,6 +46,8 @@ class ExcelController extends Controller
         //           serialising a Carbon object into every job payload.
         ImportExcelFile::dispatch($path, now()->toDateTimeString(), $importId)
             ->onQueue('imports'); // FIX #6 — dedicated queue
+
+        Audit::log('import.start', 'success', null, ['file' => $request->file('file')?->getClientOriginalName()]);
 
         return response()->json([
             'message'   => 'File received. Processing has started in the background.',

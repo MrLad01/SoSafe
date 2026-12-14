@@ -11,6 +11,8 @@ use Tymon\JWTAuth\Facades\JWTAuth;
 use Tymon\JWTAuth\Exceptions\JWTException;
 use Illuminate\Support\Facades\Auth;
 
+use App\Support\Audit;
+
 class authenticationController extends Controller
 {
     // public function __construct()
@@ -57,7 +59,8 @@ class authenticationController extends Controller
             
             // (optional) Attach the role to the token.
             // $token = JWTAuth::claims(['role' => $user->role])->fromUser($user);
-            auditTrail('admin login','success');
+            // auditTrail('admin login','success');
+            Audit::log('auth.login', 'success', null, [], $user);
             return response()->json(compact('token','user'));
         } catch (JWTException $e) {
             return response()->json(['error' => 'Could not create token'], 500);
@@ -83,8 +86,9 @@ class authenticationController extends Controller
     // User logout
     public function logout()
     {
+        Audit::log('auth.logout');
         JWTAuth::invalidate(JWTAuth::getToken());
-
+        
         return response()->json(['message' => 'Successfully logged out']);
     }
     public function check(){

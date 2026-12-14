@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Tymon\JWTAuth\Exceptions\JWTException;
+use App\Support\Audit;
+
 class UserAdminController extends Controller
 {
    
@@ -53,6 +55,7 @@ class UserAdminController extends Controller
                     $user->invalid_login_attempts += 1;
                     $user->save();
                 }
+                Audit::log('auth.login_failed', 'failed', null, ['email' => $request->email]);
                 return response()->json(['error' => 'Invalid credentials'], 401);
             }
 
@@ -69,7 +72,8 @@ class UserAdminController extends Controller
                 'role'  => $user->role,
                 'guard' => 'admin',
             ])->fromUser($user);
-            auditTrail('login','success');
+            // auditTrail('login','success');
+            Audit::log('auth.login', 'success', null, [], $user);
             return response()->json(compact('token','user'));
         } catch (JWTException $e) {
             return response()->json(['error' => 'Could not create token'], 500);
