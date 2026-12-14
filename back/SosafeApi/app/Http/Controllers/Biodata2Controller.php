@@ -189,6 +189,7 @@ class Biodata2Controller extends Controller
         try {
             // $biodata = NewBiodata::findOrFail($id);
             $this->findVisible($id);
+            return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
         } catch (ModelNotFoundException) {
             return response()->json([
                 'Status'  => 'Error',
