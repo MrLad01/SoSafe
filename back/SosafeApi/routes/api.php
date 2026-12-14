@@ -79,7 +79,7 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
 
     // Route::get('/biodata2-export', [Biodata2Controller::class, 'getAllRecords']);
 
-    Route::post('/members', [MemberController::class, 'store']);
+    // Route::post('/members', [MemberController::class, 'store']);
 
     Route::post('/assign/personnel',        [UserController::class, 'assignPersonnel']);
     Route::post('/assign/personnel/update', [UserController::class, 'updatePersonnel']);
@@ -181,4 +181,7 @@ Route::middleware([JwtMiddleware::class, 'role:admin,zonal_admin,area_admin'])->
     Route::get('/biodata2-export',         [Biodata2Controller::class, 'getAllRecords']);
 
     Route::post('/audit/event', [Biodata2Controller::class, 'logEvent']);
+
+    Route::post('/members', [MemberController::class, 'store']);
+
 });
