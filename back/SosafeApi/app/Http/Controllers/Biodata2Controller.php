@@ -490,29 +490,6 @@ class Biodata2Controller extends Controller
         return $query->orderBy('id');   // stable paging
     }
 
-
-    public function scopeVisibleTo($query, $user)
-    {
-        if (!$user) {
-            return $query->whereRaw('1 = 0');
-        }
-        if (in_array($user->role, ['superadmin', 'admin'], true)) {
-            return $query;                                   // full access, as today
-        }
-
-        if ($user->role === 'zonal_admin' && $user->zone_id) {
-            return $query->where(fn ($q) => $q
-                ->where('zone', $user->zone_id)
-                ->orWhereIn('area', Area::where('zone_id', $user->zone_id)->pluck('id')));
-        }
-
-        if ($user->role === 'area_admin' && $user->area_id) {
-            return $query->where('area', $user->area_id);
-        }
-
-        return $query->whereRaw('1 = 0');                    // unknown role or missing scope: see nobody
-    }
-
     public function locations()
     {
         $u = $this->actor();

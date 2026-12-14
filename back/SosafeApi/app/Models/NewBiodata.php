@@ -59,34 +59,56 @@ class NewBiodata extends Model
     }
 
 
+    // public function scopeVisibleTo($query, $user)
+    // {
+    //     if (!$user) {
+    //         return $query->whereRaw('1 = 0');
+    //     }
+    //     if (in_array($user->role, ['superadmin', 'admin'], true)) {
+    //         return $query;                       // full access, as today
+    //     }
+
+    //     $id = match ($user->role) {
+    //         'zonal_admin'      => $user->zone_id,
+    //         'area_admin'       => $user->area_id,
+    //         'divisional_admin' => $user->division_id,
+    //         default            => null,
+    //     };
+
+    //     // Never use where('zone', null): Laravel turns it into IS NULL
+    //     // and would expose everyone who has no zone yet.
+    //     if (!$id) {
+    //         return $query->whereRaw('1 = 0');
+    //     }
+
+    //     return match ($user->role) {
+    //         'zonal_admin' => $query->where(fn ($q) => $q
+    //             ->where('zone', $id)
+    //             ->orWhereIn('area', Area::where('zone_id', $id)->pluck('id'))),
+    //         'area_admin'       => $query->where('area', $id),
+    //         'divisional_admin' => $query->where('city', $id),
+    //     };
+    // }
+
     public function scopeVisibleTo($query, $user)
     {
         if (!$user) {
             return $query->whereRaw('1 = 0');
         }
         if (in_array($user->role, ['superadmin', 'admin'], true)) {
-            return $query;                       // full access, as today
+            return $query;
         }
 
-        $id = match ($user->role) {
-            'zonal_admin'      => $user->zone_id,
-            'area_admin'       => $user->area_id,
-            'divisional_admin' => $user->division_id,
-            default            => null,
-        };
-
-        // Never use where('zone', null): Laravel turns it into IS NULL
-        // and would expose everyone who has no zone yet.
-        if (!$id) {
-            return $query->whereRaw('1 = 0');
+        if ($user->role === 'zonal_admin' && $user->zone_id) {
+            return $query->where(fn ($q) => $q
+                ->where('zone', $user->zone_id)
+                ->orWhereIn('area', Area::where('zone_id', $user->zone_id)->pluck('id')));
         }
 
-        return match ($user->role) {
-            'zonal_admin' => $query->where(fn ($q) => $q
-                ->where('zone', $id)
-                ->orWhereIn('area', Area::where('zone_id', $id)->pluck('id'))),
-            'area_admin'       => $query->where('area', $id),
-            'divisional_admin' => $query->where('city', $id),
-        };
+        if ($user->role === 'area_admin' && $user->area_id) {
+            return $query->where('area', $user->area_id);
+        }
+
+        return $query->whereRaw('1 = 0');
     }
 }
