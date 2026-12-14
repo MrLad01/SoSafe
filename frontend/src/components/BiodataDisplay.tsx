@@ -1099,6 +1099,10 @@ const BiodataDisplay: React.FC = () => {
 
                 {/* Freely editable fields */}
                 {([
+                  { key: 'sname', label: 'Surname' },
+                  { key: 'nok', label: 'Next of Kin' },
+                  { key: 'relation', label: 'Relationship' },
+                  { key: 'nokno', label: 'NOK Phone' },
                   { key: 'fname', label: 'First Name' },
                   { key: 'oname', label: 'Other Name' },
                   { key: 'address', label: 'Address' },
