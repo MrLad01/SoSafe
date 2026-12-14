@@ -108,7 +108,9 @@ const OfficerLoginPage = (): JSX.Element => {
             role:  response.data.user.role,
           });
 
-          navigate('/admin');
+          // navigate('/admin');
+          const role = response.data.user.role;
+          navigate(role === 'zonal_admin' || role === 'area_admin' ? '/admin/database' : '/admin');
         } else {
           throw new Error('Invalid credentials');
         }

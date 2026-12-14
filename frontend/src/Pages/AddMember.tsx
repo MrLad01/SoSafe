@@ -105,7 +105,7 @@ const AddMember: React.FC = () => {
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Add New Member</h1>
             <p className="text-sm text-gray-500 mt-1">
-              A unique Form No (N000001, N000002 …) is generated automatically when you save.
+              A unique Form No (P000001, P000002 …) is generated automatically when you save.
             </p>
           </div>
 

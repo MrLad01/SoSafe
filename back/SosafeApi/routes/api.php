@@ -54,7 +54,8 @@ Route::post('/upload/image', [UserAdminController::class, 'imageUpload']);
 Route::get('/biodata2/form/phone/{phoneNo}', [Biodata2Controller::class, 'findByPhoneNo']);
 
 
-Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
+// Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
+Route::middleware([JwtMiddleware::class,'role:admin,zonal_admin,area_admin'])->group(function () {
     
     // Route::post('user/register', [UserController::class, 'createAdmin']);
     
@@ -64,6 +65,7 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     Route::get('/reset-all', [UserController::class, 'ResetAllLoginAttempt']);
     Route::get('/admins', [UserController::class, 'getAdmins']);
     Route::get('/audit', [UserController::class, 'auditTrail']);
+
     Route::get('/biodata2',       [Biodata2Controller::class, 'index']);
     Route::get('/biodata2/{id}',  [Biodata2Controller::class, 'show']);
     Route::put('/biodata2/{id}',       [Biodata2Controller::class, 'update']);
@@ -79,6 +81,10 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     Route::get('/biodata2-export', [Biodata2Controller::class, 'getAllRecords']);
 
     Route::post('/members', [MemberController::class, 'store']);
+
+    Route::post('/assign/personnel',        [UserController::class, 'assignPersonnel']);
+    Route::post('/assign/personnel/update', [UserController::class, 'updatePersonnel']);
+    Route::post('/delete/admin',            [UserController::class, 'deleteAdmin']);
 
     // ── Excel import (corrected) ──────────────────────────────────────────────
     Route::post('/import',        [ExcelController::class, 'import']);

@@ -12,6 +12,7 @@ use App\Models\AuditTrail;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use App\Models\NewBiodata;
+
 class UserController extends Controller
 {
     public function ResetAllLoginAttempt(){
@@ -122,4 +123,74 @@ class UserController extends Controller
             'total' => $biodata->count()
         ]);
     }
+
+    private const SCOPE_COLUMN = ['zonal_admin' => 'zone_id', 'area_admin' => 'area_id'];
+
+    private function personnelRules(?int $ignoreId = null): array
+    {
+        return [
+            'fno'     => ['required', 'string', 'exists:new_biodatas,fno', Rule::unique('user_admins', 'fno')->ignore($ignoreId)],
+            'role'    => ['required', Rule::in(array_keys(self::SCOPE_COLUMN))],
+            'zone_id' => 'required_if:role,zonal_admin|nullable|integer|exists:zones,id',
+            'area_id' => 'required_if:role,area_admin|nullable|integer|exists:areas,id',
+            'email'   => ['required', 'email', 'max:255', Rule::unique('user_admins')->ignore($ignoreId)],
+        ];
     }
+
+    private function scopeFields(Request $r): array
+    {
+        $col   = self::SCOPE_COLUMN[$r->role];
+        $label = $col === 'zone_id' ? Zone::find($r->zone_id)?->name : Area::find($r->area_id)?->name;
+
+        return [
+            'zone_id' => null,
+            'area_id' => null,
+            $col      => (int) $r->input($col),
+            'area'    => $label,   // keeps the old text column filled
+        ];
+    }
+
+    public function assignPersonnel(Request $request)
+    {
+        $v = Validator::make($request->all(), $this->personnelRules() + [
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+        if ($v->fails()) {
+            return response()->json(['message' => $v->errors()->first(), 'errors' => $v->errors()], 422);
+        }
+
+        $person = NewBiodata::where('fno', $request->fno)->firstOrFail();
+
+        $admin = UserAdmin::create([
+            'name'     => trim("{$person->fname} {$person->sname}"),
+            'email'    => $request->email,
+            'role'     => $request->role,
+            'fno'      => $person->fno,
+            'password' => Hash::make($request->password),
+        ] + $this->scopeFields($request));
+
+        return response()->json(['message' => 'Admin assigned successfully', 'id' => $admin->id], 201);
+    }
+
+    public function updatePersonnel(Request $request)
+    {
+        $v = Validator::make($request->all(), $this->personnelRules((int) $request->id) + [
+            'id' => 'required|integer|exists:user_admins,id',
+        ]);
+        if ($v->fails()) {
+            return response()->json(['message' => $v->errors()->first(), 'errors' => $v->errors()], 422);
+        }
+
+        $person = NewBiodata::where('fno', $request->fno)->firstOrFail();
+
+        UserAdmin::whereId($request->id)->update([
+            'name'  => trim("{$person->fname} {$person->sname}"),
+            'email' => $request->email,
+            'role'  => $request->role,
+            'fno'   => $person->fno,
+        ] + $this->scopeFields($request));
+
+        return response()->json(['message' => 'Admin updated successfully']);
+    }
+
+}

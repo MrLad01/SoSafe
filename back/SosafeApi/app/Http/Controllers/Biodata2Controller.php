@@ -179,6 +179,7 @@ class Biodata2Controller extends Controller
         // Fields only superadmin can change
         $restrictedFields = ['fno', 'sname', 'dob', 'nok', 'relation', 'nokno'];
 
+        
         $data = $request->only([
             'fno', 'sname', 'fname', 'oname', 'dob',
             'address', 'phone', 'nin', 'sex',
@@ -187,6 +188,20 @@ class Biodata2Controller extends Controller
             'rank', 'nok', 'relation', 'nokno',
             'qualification',
         ]);
+            
+        if ($this->isScoped()) {
+            $actor = $this->actor();
+            $ok = $actor->role === 'zonal_admin'
+                && !empty($data['area'])
+                && Area::where('id', $data['area'])->where('zone_id', $actor->zone_id)->exists();
+
+            if ($ok) {
+                $data['zone'] = $actor->zone_id;
+                $data['city'] = null;
+            } else {
+                unset($data['zone'], $data['area'], $data['city']);
+            }
+        }
 
         // Strip restricted fields if the user is not a superadmin
         if (!$this->canSeeDob()) {  
@@ -264,6 +279,18 @@ class Biodata2Controller extends Controller
         }
 
         return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
+    }
+
+    private function actor() { return auth()->guard('admin')->user(); }
+
+    private function isScoped(): bool
+    {
+        return in_array($this->actor()?->role, ['zonal_admin', 'area_admin'], true);
+    }
+
+    private function findVisible($id)
+    {
+        return NewBiodata::visibleTo($this->actor())->findOrFail($id);   // out of scope = 404
     }
 
     /**
@@ -352,11 +379,22 @@ class Biodata2Controller extends Controller
 
         $area = Area::findOrFail($data['area']);
 
-        $updated = NewBiodata::whereIn('id', $data['ids'])->update([
+        $actor = $this->actor();
+        if ($this->isScoped() && !($actor->role === 'zonal_admin' && (int) $area->zone_id === (int) $actor->zone_id)) {
+            abort(403, 'You cannot assign people to that area.');
+        }
+
+        $updated = NewBiodata::visibleTo($actor)->whereIn('id', $data['ids'])->update([
             'area' => $area->id,
-            'zone' => $area->zone_id,   // zone follows the area
+            'zone' => $area->zone_id,
             'city' => null,
         ]);
+
+        // $updated = NewBiodata::whereIn('id', $data['ids'])->update([
+        //     'area' => $area->id,
+        //     'zone' => $area->zone_id,   // zone follows the area
+        //     'city' => null,
+        // ]);
 
         return response()->json(['updated' => $updated]);
     }
@@ -450,6 +488,46 @@ class Biodata2Controller extends Controller
         }
 
         return $query->orderBy('id');   // stable paging
+    }
+
+
+    public function scopeVisibleTo($query, $user)
+    {
+        if (!$user) {
+            return $query->whereRaw('1 = 0');
+        }
+        if (in_array($user->role, ['superadmin', 'admin'], true)) {
+            return $query;                                   // full access, as today
+        }
+
+        if ($user->role === 'zonal_admin' && $user->zone_id) {
+            return $query->where(fn ($q) => $q
+                ->where('zone', $user->zone_id)
+                ->orWhereIn('area', Area::where('zone_id', $user->zone_id)->pluck('id')));
+        }
+
+        if ($user->role === 'area_admin' && $user->area_id) {
+            return $query->where('area', $user->area_id);
+        }
+
+        return $query->whereRaw('1 = 0');                    // unknown role or missing scope: see nobody
+    }
+
+    public function locations()
+    {
+        $u = $this->actor();
+        $zones = Zone::query();
+
+        if ($u?->role === 'zonal_admin') {
+            $zones->where('id', $u->zone_id)->with('areas.divisions');
+        } elseif ($u?->role === 'area_admin') {
+            $zones->whereHas('areas', fn ($a) => $a->where('id', $u->area_id))
+                ->with(['areas' => fn ($a) => $a->where('id', $u->area_id), 'areas.divisions']);
+        } else {
+            $zones->with('areas.divisions');
+        }
+
+        return response()->json($zones->orderBy('name')->get());
     }
 
 }

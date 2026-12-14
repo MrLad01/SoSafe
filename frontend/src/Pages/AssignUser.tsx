@@ -14,6 +14,9 @@ interface User {
   invalid_login_attempts: number;
   created_at: string;
   last_seen: string;
+  fno?: string; 
+  zone_id?: number | null; 
+  area_id?: number | null;
 }
 
 const AssignUser: React.FC = () => {
@@ -29,14 +32,14 @@ const AssignUser: React.FC = () => {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>('');
-  const [formData, setFormData] = useState({
-    email: '',
-    name: '',
-    area:'',
-    role: 'divisional_command',
-    password: '',
-    confirmPassword: '',
-  });
+  // const [formData, setFormData] = useState({
+  //   email: '',
+  //   name: '',
+  //   area:'',
+  //   role: 'divisional_command',
+  //   password: '',
+  //   confirmPassword: '',
+  // });
   const [formErrors, setFormErrors] = useState({
     email: '',
     name: '',
@@ -44,6 +47,33 @@ const AssignUser: React.FC = () => {
     password: '',
     confirmPassword: '',
   });
+
+  const API = 'https://sosafe.onrender.com/api';
+  const blankForm = { email: '', name: '', fno: '', role: 'zonal_admin', password: '', confirmPassword: '' };
+
+  const [formData, setFormData] = useState(blankForm);
+  const [scopeId, setScopeId] = useState('');                 // zone id or area id, depending on role
+  const [zones, setZones] = useState<any[]>([]);
+  const [personQuery, setPersonQuery] = useState('');
+  const [personResults, setPersonResults] = useState<any[]>([]);
+  const [pickedPerson, setPickedPerson] = useState<any>(null);
+
+  const authHdr = { headers: { Authorization: `Bearer ${token}` } };
+  const allAreas = zones.flatMap(z => (z.areas ?? []).map((a: any) => ({ ...a, zoneName: z.name })));
+
+  const roleLabel: Record<string, string> = {
+    zonal_admin: 'Zonal Admin', area_admin: 'Area Admin',
+    zonal_command: 'Zonal Commander', divisional_command: 'Divisional Commander',
+  };
+  const scopeLabel = (u: User) =>
+    u.role === 'zonal_admin' ? zones.find(z => z.id === u.zone_id)?.name
+    : u.role === 'area_admin' ? allAreas.find(a => a.id === u.area_id)?.name
+    : u.area;
+
+  const reloadUsers = async () => {
+    const r = await axios.get(`${API}/admins`, authHdr);
+    setUsers(r.data || []);
+  };
 
   const usersPerPage = 10;
 
@@ -84,6 +114,33 @@ const AssignUser: React.FC = () => {
     return () => clearInterval(intervalId);
 
   }, []);
+
+  useEffect(() => {
+    axios.get(`${API}/zones`, authHdr).then(r => setZones(r.data.data ?? r.data)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (personQuery.trim().length < 2) { setPersonResults([]); return; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await axios.get(`${API}/biodata2`, { params: { search: personQuery.toUpperCase() }, ...authHdr });
+        setPersonResults(r.data.data.slice(0, 8));
+      } catch { setPersonResults([]); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [personQuery]);
+
+  const pickPerson = (p: any) => {
+    setPickedPerson(p);
+    setFormData(f => ({ ...f, fno: p.fno, name: `${p.fname ?? ''} ${p.sname ?? ''}`.trim() }));
+    setScopeId(String((formData.role === 'zonal_admin' ? p.zone : p.area) ?? ''));
+    setPersonQuery(''); setPersonResults([]);
+  };
+
+  const onRoleChange = (role: string) => {
+    setFormData(f => ({ ...f, role }));
+    setScopeId(String((role === 'zonal_admin' ? pickedPerson?.zone : pickedPerson?.area) ?? ''));
+  };
   
 
   const validateForm = () => {
@@ -98,9 +155,11 @@ const AssignUser: React.FC = () => {
     if (!formData.email) errors.email = 'Email is required';
     else if (!/\S+@\S+\.\S+/.test(formData.email)) errors.email = 'Invalid email format';
     
-    if (!formData.name) errors.name = 'Name is required';
+    // if (!formData.name) errors.name = 'Name is required';
 
-    if (!formData.area) errors.area = 'Your Area is required';
+    // if (!formData.area) errors.area = 'Your Area is required';
+    if (!formData.fno) errors.name = 'Select a person from the database';
+    if (!scopeId) errors.area = formData.role === 'zonal_admin' ? 'Select a zone' : 'Select an area';
     
     if (!editingUser) {
       if (!formData.password) errors.password = 'Password is required';
@@ -123,67 +182,83 @@ const AssignUser: React.FC = () => {
     setError('');
 
     try {
+      // if (editingUser) {
+      //   const response = await axios.post('https://sosafe.onrender.com/api/edit/admin', {
+      //     id: editingUser.id,
+      //     name: formData.name,
+      //     email: formData.email,
+      //     role: formData.role,
+      //     area: formData.area
+      //   }, {
+      //     headers: {
+      //       "Authorization": `Bearer ${token}`
+      //     }
+      //   });
+      //   console.log(editingUser.id);
+
+      //   setUsers(users.map(user => 
+      //     user.id === editingUser.id 
+      //       ? { 
+      //           ...user, 
+      //           email: formData.email, 
+      //           name: formData.name, 
+      //           role: formData.role,
+      //           area: formData.area 
+      //         }
+      //       : user
+      //   ));
+
+      //   setResponseMessage(response.data.message || 'User updated successfully');
+      //   setResponseType('success');
+      //   setEditingUser(null);
+      // } else {
+      //   const response = await axios.post('https://sosafe.onrender.com/api/create/admin', {
+      //     email: formData.email,
+      //     password: formData.password,
+      //     password_confirmation: formData.confirmPassword,
+      //     area: formData.area,
+      //     name: formData.name,
+      //     role: formData.role,
+      //   }, {
+      //     headers: {
+      //       "Authorization": `Bearer ${token}`
+      //     }
+      //   });
+        
+      //   const newUser: User = {
+      //     id: response.data.id,
+      //     email: formData.email,
+      //     name: formData.name,
+      //     area: formData.area,
+      //     role: formData.role,
+      //     login_attempt: 0,
+      //     invalid_login_attempts: 0,
+      //     created_at: new Date().toISOString(),
+      //     last_seen: '-'
+      //   };
+
+      //   setUsers([...users, newUser]);
+      //   setResponseMessage(response.data.message || 'User created successfully');
+      //   setResponseType('success');
+      // }
+
+      const scopeKey = formData.role === 'zonal_admin' ? 'zone_id' : 'area_id';
+      const payload = { fno: formData.fno, email: formData.email, role: formData.role, [scopeKey]: Number(scopeId) };
+
+      let response;
       if (editingUser) {
-        const response = await axios.post('https://sosafe.onrender.com/api/edit/admin', {
-          id: editingUser.id,
-          name: formData.name,
-          email: formData.email,
-          role: formData.role,
-          area: formData.area
-        }, {
-          headers: {
-            "Authorization": `Bearer ${token}`
-          }
-        });
-        console.log(editingUser.id);
-
-        setUsers(users.map(user => 
-          user.id === editingUser.id 
-            ? { 
-                ...user, 
-                email: formData.email, 
-                name: formData.name, 
-                role: formData.role,
-                area: formData.area 
-              }
-            : user
-        ));
-
-        setResponseMessage(response.data.message || 'User updated successfully');
-        setResponseType('success');
+        response = await axios.post(`${API}/assign/personnel/update`, { id: editingUser.id, ...payload }, authHdr);
         setEditingUser(null);
       } else {
-        const response = await axios.post('https://sosafe.onrender.com/api/create/admin', {
-          email: formData.email,
-          password: formData.password,
-          password_confirmation: formData.confirmPassword,
-          area: formData.area,
-          name: formData.name,
-          role: formData.role,
-        }, {
-          headers: {
-            "Authorization": `Bearer ${token}`
-          }
-        });
-        
-        const newUser: User = {
-          id: response.data.id,
-          email: formData.email,
-          name: formData.name,
-          area: formData.area,
-          role: formData.role,
-          login_attempt: 0,
-          invalid_login_attempts: 0,
-          created_at: new Date().toISOString(),
-          last_seen: '-'
-        };
-
-        setUsers([...users, newUser]);
-        setResponseMessage(response.data.message || 'User created successfully');
-        setResponseType('success');
+        response = await axios.post(`${API}/assign/personnel`,
+          { ...payload, password: formData.password, password_confirmation: formData.confirmPassword }, authHdr);
       }
 
-      setFormData({ email: '', name: '', role: 'divisional_command', area: '', password: '', confirmPassword: '' });
+      await reloadUsers();
+      setResponseMessage(response.data.message || 'Saved');
+      setResponseType('success');
+
+      // setFormData({ email: '', name: '', role: 'divisional_command', area: '', password: '', confirmPassword: '' });
       setShowForm(false);
       setShowResponseModal(true);
     } catch (err) {
@@ -236,15 +311,20 @@ const AssignUser: React.FC = () => {
     };
 
   const handleEdit = (user: User) => {
+    // setEditingUser(user);
+    // setFormData({
+    //   email: user.email,
+    //   name: user.name,
+    //   area: user.area,
+    //   role: user.role,
+    //   password: '',
+    //   confirmPassword: '',
+    // });
+    // setShowForm(true);
     setEditingUser(user);
-    setFormData({
-      email: user.email,
-      name: user.name,
-      area: user.area,
-      role: user.role,
-      password: '',
-      confirmPassword: '',
-    });
+    setFormData({ email: user.email, name: user.name, fno: user.fno ?? '', role: user.role === 'area_admin' ? 'area_admin' : 'zonal_admin', password: '', confirmPassword: '' });
+    setScopeId(String(user.role === 'area_admin' ? user.area_id ?? '' : user.zone_id ?? ''));
+    setPickedPerson(null);
     setShowForm(true);
   };
 
@@ -305,12 +385,12 @@ const AssignUser: React.FC = () => {
         { isSuperAdmin && (<div className="mb-6 flex justify-between items-center">
             <h1 className="text-2xl font-bold text-gray-800">Assign User</h1>
             <button
-            onClick={() => {
-                setEditingUser(null);
-                setFormData({ email: '', name: '', area: '', role: 'divisional_command', password: '', confirmPassword: '' });
-                setShowForm(true);
-            }}
-            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+              onClick={() => {
+                  setEditingUser(null);
+                  // setFormData({ email: '', name: '', area: '', role: 'divisional_command', password: '', confirmPassword: '' });
+                  setShowForm(true);
+              }}
+              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
             >
             <Plus size={20} />
             Add New User
@@ -351,7 +431,7 @@ const AssignUser: React.FC = () => {
                     />
                     {formErrors.email && <p className="text-red-500 text-sm mt-1">{formErrors.email}</p>}
                 </div>
-                <div>
+                {/* <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
                     <input
                     type="text"
@@ -384,7 +464,57 @@ const AssignUser: React.FC = () => {
                     <option value="divisional_command">Divisional Commander</option>
                     <option value="zonal_command">Zonal Commander</option>
                     </select>
-                </div>
+                </div> */}
+                <div className="relative">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Personnel</label>
+                    {formData.fno ? (
+                      <div className="flex items-center justify-between border border-green-300 bg-green-50 rounded-lg px-3 py-2 text-sm">
+                        <span><b>{formData.name}</b> <span className="text-gray-500">({formData.fno})</span></span>
+                        <button type="button" className="text-gray-500 underline"
+                                onClick={() => { setFormData({ ...formData, fno: '', name: '' }); setPickedPerson(null); }}>Change</button>
+                      </div>
+                    ) : (
+                      <>
+                        <input value={personQuery} onChange={e => setPersonQuery(e.target.value)}
+                              placeholder="Search by name or form number…"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg" />
+                        {personResults.length > 0 && (
+                          <div className="absolute z-10 mt-1 w-full bg-white border rounded-lg shadow max-h-56 overflow-auto">
+                            {personResults.map(p => (
+                              <button type="button" key={p.id} onClick={() => pickPerson(p)}
+                                      className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-50">
+                                {p.fname} {p.sname} <span className="text-gray-400">· {p.fno} · {p.rank}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {formErrors.name && <p className="text-red-500 text-sm mt-1">{formErrors.name}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                    <select value={formData.role} onChange={e => onRoleChange(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                      <option value="zonal_admin">Zonal Admin (sees everyone in a zone)</option>
+                      <option value="area_admin">Area Admin (sees everyone in an area)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      {formData.role === 'zonal_admin' ? 'Zone in charge of' : 'Area in charge of'}
+                    </label>
+                    <select value={scopeId} onChange={e => setScopeId(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                      <option value="">— Select —</option>
+                      {formData.role === 'zonal_admin'
+                        ? zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)
+                        : allAreas.map(a => <option key={a.id} value={a.id}>{a.name} ({a.zoneName})</option>)}
+                    </select>
+                    {formErrors.area && <p className="text-red-500 text-sm mt-1">{formErrors.area}</p>}
+                  </div>
                 {!editingUser && (
                     <>
                     <div>

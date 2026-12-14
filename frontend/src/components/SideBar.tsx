@@ -20,6 +20,8 @@ const SideBar: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);  
   const location = useLocation();
 
+  const isScoped = user?.role === 'zonal_admin' || user?.role === 'area_admin';
+
   // close the drawer after navigating
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
@@ -67,7 +69,8 @@ const SideBar: React.FC = () => {
 
           {/* Navigation Links */}
           <ul className="flex-1 p-4 space-y-2">
-            <li>
+            
+            {!isScoped && (<li>
               <NavLink
                 to="/admin/news"
                 end
@@ -78,8 +81,8 @@ const SideBar: React.FC = () => {
                 <Newspaper />
                 News & Updates
               </NavLink>
-            </li>
-            <li>
+            </li>)}
+            {!isScoped && (<li>
               <NavLink
                 to="/admin/agency"
                 end
@@ -90,8 +93,8 @@ const SideBar: React.FC = () => {
                 <Info />
                 Agency
               </NavLink>
-            </li>
-            <li>
+            </li>)}
+            {!isScoped && (<li>
               <NavLink
                 to="/admin/management-team"
                 end
@@ -102,8 +105,8 @@ const SideBar: React.FC = () => {
                 <ClipboardList />
                 Management Team
               </NavLink>
-            </li>
-            <li>
+            </li>)}
+            {!isScoped && (<li>
               <NavLink
                 to="/admin/contact"
                 end
@@ -114,8 +117,8 @@ const SideBar: React.FC = () => {
                 <Contact />
                 Contact
               </NavLink>
-            </li>
-            <li>
+            </li>)}
+            {!isScoped && (<li>
               <NavLink
                 to="/admin/departments"
                 end
@@ -126,8 +129,8 @@ const SideBar: React.FC = () => {
                 <Group />
                 Department
               </NavLink>
-            </li>
-            <li>
+            </li>)}
+            {!isScoped && (<li>
               <NavLink
                 to="/admin/personnel"
                 end
@@ -138,7 +141,7 @@ const SideBar: React.FC = () => {
                 <Users />
                 Personnel
               </NavLink>
-            </li>
+            </li>)}
             {user?.role === 'superadmin' && (
               <li>
                 <NavLink

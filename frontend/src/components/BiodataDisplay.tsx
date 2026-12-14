@@ -141,6 +141,8 @@ const BiodataDisplay: React.FC = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [totalRecords, setTotalRecords] = useState(0);
 
+  const canMoveAreas = user?.role !== 'area_admin';
+
   const hasFilters = !!(filterZone || filterArea || filterDivision);
 
   const areaOptions: any[] =
@@ -226,7 +228,8 @@ const BiodataDisplay: React.FC = () => {
           params: { page: currentPage, per_page: perPage, ...filterParams() },
           headers: { Authorization: `Bearer ${token}` },
         }),
-        axios.get('https://sosafe.onrender.com/api/zones', {
+        axios.get('https://sosafe.onrender.com/api/locations', {
+        // axios.get('https://sosafe.onrender.com/api/zones', {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -293,7 +296,8 @@ const BiodataDisplay: React.FC = () => {
           params: filterParams(),
           headers: { Authorization: `Bearer ${token}` },
         }),
-        axios.get('https://sosafe.onrender.com/api/zones', {
+        // axios.get('https://sosafe.onrender.com/api/zones', {
+        axios.get('https://sosafe.onrender.com/api/locations', {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -681,7 +685,7 @@ const BiodataDisplay: React.FC = () => {
                     <span className="font-semibold">{selectedIds.size} selected</span>
                     <button onClick={() => setSelectedIds(new Set())} className="underline text-gray-600">Clear</button>
 
-                    <div className="flex items-center gap-2">
+                    {canMoveAreas && (<div className="flex items-center gap-2">
                       <select value={bulkArea} onChange={e => setBulkArea(e.target.value)}
                               className="border rounded-md px-2 py-1">
                         <option value="">Assign to area…</option>
@@ -693,7 +697,7 @@ const BiodataDisplay: React.FC = () => {
                       </select>
                       <button onClick={bulkAssignArea} disabled={!bulkArea || bulkBusy}
                               className="px-3 py-1 bg-[#006838] text-white rounded-md disabled:opacity-50">Assign</button>
-                    </div>
+                    </div>)}
 
                     <div className="flex items-center gap-2">
                       <select value={bulkStatus} onChange={e => setBulkStatus(e.target.value)}
@@ -865,6 +869,7 @@ const BiodataDisplay: React.FC = () => {
                                 <select
                                   value={record.area ?? ''}
                                   onChange={e => handleAreaChange(record, e.target.value)}
+                                  disabled={!canMoveAreas}
                                   className={`w-44 border rounded-lg px-2 py-1.5 text-xs outline-none bg-white
                                     focus:border-[#006838] focus:ring-2 focus:ring-green-100
                                     ${record.area ? 'border-gray-300 text-gray-900' : 'border-dashed border-gray-300 text-gray-400'}`}
@@ -885,6 +890,7 @@ const BiodataDisplay: React.FC = () => {
                                   <select
                                     value={record.city ?? ''}
                                     onChange={e => handleDivisionChange(record, e.target.value)}
+                                    disabled={!canMoveAreas}
                                     className={`w-40 border rounded-lg px-2 py-1.5 text-xs outline-none bg-white
                                       focus:border-[#006838] focus:ring-2 focus:ring-green-100
                                       ${record.city ? 'border-gray-300 text-gray-900' : 'border-dashed border-gray-300 text-gray-400'}`}

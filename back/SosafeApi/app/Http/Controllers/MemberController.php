@@ -12,15 +12,26 @@ use Illuminate\Validation\ValidationException;
 class MemberController extends Controller
 {
     /** N000001, N000002 ... Must be called inside a transaction. */
+    private const FNO_PREFIX = 'P';
+
     private function nextFno(): string
     {
-        $row = DB::table('fno_counters')->where('prefix', 'N')->lockForUpdate()->first();
+        $row = DB::table('fno_counters')->where('prefix', self::FNO_PREFIX)->lockForUpdate()->first();
         $next = $row->last_number + 1;
 
-        DB::table('fno_counters')->where('prefix', 'N')->update(['last_number' => $next]);
+        DB::table('fno_counters')->where('prefix', self::FNO_PREFIX)->update(['last_number' => $next]);
 
-        return 'N' . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+        return self::FNO_PREFIX . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
     }
+    // private function nextFno(): string
+    // {
+    //     $row = DB::table('fno_counters')->where('prefix', 'N')->lockForUpdate()->first();
+    //     $next = $row->last_number + 1;
+
+    //     DB::table('fno_counters')->where('prefix', 'N')->update(['last_number' => $next]);
+
+    //     return 'N' . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+    // }
 
     public function store(Request $request)
     {
