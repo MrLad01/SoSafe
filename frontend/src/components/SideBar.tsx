@@ -20,6 +20,13 @@ const SideBar: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);  
   const location = useLocation();
 
+  const roleNames: Record<string, string> = { zonal_admin: 'Zonal Admin', area_admin: 'Area Admin', admin: 'Admin' };
+  const u: any = user;
+  const place = u && ['zonal_admin', 'area_admin'].includes(u.role) ? u.area : '';
+  const responsibility = u && u.role !== 'superadmin'
+    ? [roleNames[u.role] ?? u.role, place].filter(Boolean).join(' · ')
+    : '';
+
   const isScoped = user?.role === 'zonal_admin' || user?.role === 'area_admin';
 
   // close the drawer after navigating
@@ -66,6 +73,13 @@ const SideBar: React.FC = () => {
           <NavLink to={`/admin`} className="flex justify-center items-center py-4 border-b border-green-800">
             <img src={logo} alt="Logo" className="w-16 h-14 object-cover" />
           </NavLink>
+
+          { responsibility && (
+            <div className="mx-4 mb-3 rounded-lg bg-white/10 px-3 py-2 text-xs text-white">
+              <span className="opacity-70">Responsible for</span>
+              <div className="font-semibold">{responsibility}</div>
+            </div>
+          )}
 
           {/* Navigation Links */}
           <ul className="flex-1 p-4 space-y-2">

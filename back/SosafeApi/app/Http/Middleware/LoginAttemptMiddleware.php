@@ -19,8 +19,24 @@ class LoginAttemptMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $email = $request->email;
-        $user = UserAdmin::where('email',$email)->firstOrFail();
+        // $email = $request->email;
+        // $user = UserAdmin::where('email',$email)->firstOrFail();
+        $user = UserAdmin::where('email', $request->email)->first();
+
+        // Unknown email: let the controller return its normal 401
+        if (!$user) {
+            return $next($request);
+        }
+
+        // New day (Lagos time) = counters start from zero again
+        $today = Carbon::now('Africa/Lagos')->toDateString();
+        if ($user->login_attempt_date !== $today) {
+            $user->forceFill([
+                'login_attempt'          => 0,
+                'invalid_login_attempts' => 0,
+                'login_attempt_date'     => $today,
+            ])->save();
+        }
         if($user->login_attempt >=5  ){
             auditTrail('login attempt exceeded','failed',$user->name);
             return response()->json('Access Denied, Maximum Number of login reached',403);
