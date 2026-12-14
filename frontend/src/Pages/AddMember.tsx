@@ -34,7 +34,8 @@ const AddMember: React.FC = () => {
   const [zones, setZones] = useState<any[]>([]);
 
   useEffect(() => {
-    axios.get(`${BASE}/zones`, { headers })
+    // axios.get(`${BASE}/zones`, { headers })
+    axios.get(`${BASE}/locations`, { headers })
       .then(r => setZones(r.data.data ?? r.data))
       .catch(() => setTopError('Could not load zones and areas.'));
   }, []);
