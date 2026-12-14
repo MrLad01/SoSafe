@@ -54,9 +54,7 @@ Route::post('/upload/image', [UserAdminController::class, 'imageUpload']);
 Route::get('/biodata2/form/phone/{phoneNo}', [Biodata2Controller::class, 'findByPhoneNo']);
 
 
-// Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
-Route::middleware([JwtMiddleware::class,'role:admin,zonal_admin,area_admin'])->group(function () {
-    
+Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {    
     // Route::post('user/register', [UserController::class, 'createAdmin']);
     
     Route::post('/edit/admin', [UserController::class, 'editAdmin']);
@@ -66,19 +64,19 @@ Route::middleware([JwtMiddleware::class,'role:admin,zonal_admin,area_admin'])->g
     Route::get('/admins', [UserController::class, 'getAdmins']);
     Route::get('/audit', [UserController::class, 'auditTrail']);
 
-    Route::get('/biodata2',       [Biodata2Controller::class, 'index']);
-    Route::get('/biodata2/{id}',  [Biodata2Controller::class, 'show']);
-    Route::put('/biodata2/{id}',       [Biodata2Controller::class, 'update']);
-    Route::delete('/biodata2/{id}',    [Biodata2Controller::class, 'destroy']);
-    Route::get('/biodata2/import-status', [Biodata2Controller::class, 'importStatus']);
+    // Route::get('/biodata2',       [Biodata2Controller::class, 'index']);
+    // Route::get('/biodata2/{id}',  [Biodata2Controller::class, 'show']);
+    // Route::put('/biodata2/{id}',       [Biodata2Controller::class, 'update']);
+    // Route::delete('/biodata2/{id}',    [Biodata2Controller::class, 'destroy']);
+    // Route::get('/biodata2/import-status', [Biodata2Controller::class, 'importStatus']);
 
-    Route::get('/biodata2/{id}/comments',  [Biodata2Controller::class, 'comments']);
-    Route::post('/biodata2/{id}/comments', [Biodata2Controller::class, 'addComment']);
+    // Route::get('/biodata2/{id}/comments',  [Biodata2Controller::class, 'comments']);
+    // Route::post('/biodata2/{id}/comments', [Biodata2Controller::class, 'addComment']);
 
-    Route::post('/bulk-biodata/area',    [Biodata2Controller::class, 'bulkAssignArea']);
-    Route::post('/bulk-biodata/comment', [Biodata2Controller::class, 'bulkComment']);
+    // Route::post('/bulk-biodata/area',    [Biodata2Controller::class, 'bulkAssignArea']);
+    // Route::post('/bulk-biodata/comment', [Biodata2Controller::class, 'bulkComment']);
 
-    Route::get('/biodata2-export', [Biodata2Controller::class, 'getAllRecords']);
+    // Route::get('/biodata2-export', [Biodata2Controller::class, 'getAllRecords']);
 
     Route::post('/members', [MemberController::class, 'store']);
 
@@ -167,3 +165,17 @@ Route::middleware([JwtMiddleware::class, 'role:division_command', 'login_attempt
 Route::post('/export', [ExcelController::class, 'export']);
 Route::get('/test',    [BiodataController::class, 'test']);
 Route::get('/d',       [ExcelController::class, 'download']);
+
+
+// Scoped access: scope is enforced inside Biodata2Controller
+Route::middleware([JwtMiddleware::class, 'role:admin,zonal_admin,area_admin'])->group(function () {
+    Route::get('/locations',               [Biodata2Controller::class, 'locations']);
+    Route::get('/biodata2',                [Biodata2Controller::class, 'index']);
+    Route::get('/biodata2/{id}',           [Biodata2Controller::class, 'show']);
+    Route::put('/biodata2/{id}',           [Biodata2Controller::class, 'update']);
+    Route::get('/biodata2/{id}/comments',  [Biodata2Controller::class, 'comments']);
+    Route::post('/biodata2/{id}/comments', [Biodata2Controller::class, 'addComment']);
+    Route::post('/bulk-biodata/area',      [Biodata2Controller::class, 'bulkAssignArea']);
+    Route::post('/bulk-biodata/comment',   [Biodata2Controller::class, 'bulkComment']);
+    Route::get('/biodata2-export',         [Biodata2Controller::class, 'getAllRecords']);
+});
