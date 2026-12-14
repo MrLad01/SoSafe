@@ -601,7 +601,8 @@ const AssignUser: React.FC = () => {
                     {formatDate(user.created_at)}
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {user.last_seen == null ? '--' : formatDate(user.last_seen)}
+                    {/* {user.last_seen == null ? '--' : formatDate(user.last_seen)} */}
+                    {user.last_seen == null ? '--' : new Date(user.last_seen).toLocaleString()}
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
                     {user.login_attempt == 0 ? '--' : user.login_attempt}

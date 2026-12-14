@@ -151,19 +151,37 @@ class Biodata2Controller extends Controller
     /**
      * Get a single record by ID.
      */
+    // public function show($id)
+    // {
+    //     try {
+    //         // $biodata = NewBiodata::findOrFail($id);
+    //         $this->findVisible($id);
+    //     } catch (ModelNotFoundException) {
+    //         return response()->json([
+    //             'Status'  => 'Error',
+    //             'Message' => "Biodata with ID {$id} not found",
+    //         ], 404);
+    //     }
+
+    //     return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
+    // }
+
     public function show($id)
     {
         try {
-            // $biodata = NewBiodata::findOrFail($id);
-            $this->findVisible($id);
+            $biodata = $this->findVisible($id);
+            return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
         } catch (ModelNotFoundException) {
             return response()->json([
                 'Status'  => 'Error',
                 'Message' => "Biodata with ID {$id} not found",
             ], 404);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'at'    => basename($e->getFile()) . ':' . $e->getLine(),
+            ], 500);
         }
-
-        return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
     }
 
     public function update(Request $request, $id)

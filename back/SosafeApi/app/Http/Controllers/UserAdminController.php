@@ -62,6 +62,7 @@ class UserAdminController extends Controller
             $user->save();
             // (optional) Attach the role to the token.
 
+            $user->forceFill(['last_seen' => now()])->save();
          
             // $token = JWTAuth::claims(['role' => $user->role])->fromUser($user);
             $token = JWTAuth::claims([
