@@ -1126,10 +1126,10 @@ const BiodataDisplay: React.FC = () => {
                 <div className="grid grid-cols-2 gap-4">
 
                   {/* Photo upload */}
-                  <div className="space-y-2">
+                  <div className="space-y-2 cursor-not-allowed" aria-disabled={true}>
                     <label className="font-medium text-gray-500 text-[0.8rem]">Photo</label>
                     {(editForm as any).captured && (editForm as any).captured !== '' ? (
-                      <div className="relative w-32 h-32 group" aria-disabled={true}>
+                      <div className="relative w-32 h-32 group">
                         <img
                           src={(editForm as any).captured}
                           alt="User photo"
@@ -1155,7 +1155,7 @@ const BiodataDisplay: React.FC = () => {
                   </div>
 
                   {/* Fingerprint scan */}
-                  <div className="space-y-2" aria-disabled={true}>
+                  <div className="space-y-2 cursor-not-allowed" aria-disabled={true}>
                     <label className="font-medium text-gray-500 text-[0.8rem]">Fingerprint</label>
                     {(selectedRecord as any).fingerprint_template ? (
                       <div className="flex flex-col items-center justify-center w-32 h-32 rounded-lg border border-green-200 bg-green-50 gap-2">
