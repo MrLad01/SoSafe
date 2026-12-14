@@ -5,6 +5,7 @@ import logo from '../assets/logo.webp'
 import axios from "axios";
 import { useAuth } from '../context/AuthContext';
 import { usePostHog } from 'posthog-js/react';
+import { apiError } from '../utils/apiError';
 
 type LoginType = 'officer' | 'supervisor';
 
@@ -116,10 +117,11 @@ const OfficerLoginPage = (): JSX.Element => {
         }
       }
     } catch (err) {
-      const errorMessage = err instanceof Error
-        ? err.message
-        : 'An error occurred during login. Please try again.';
-      setError(errorMessage);
+      // const errorMessage = err instanceof Error
+      //   ? err.message
+      //   : 'An error occurred during login. Please try again.';
+      // // setError(errorMessage);
+      setError(apiError(err));
     } finally {
       setLoading(false);
     }
