@@ -154,7 +154,8 @@ class Biodata2Controller extends Controller
     public function show($id)
     {
         try {
-            $biodata = NewBiodata::findOrFail($id);
+            // $biodata = NewBiodata::findOrFail($id);
+            $this->findVisible($id);
         } catch (ModelNotFoundException) {
             return response()->json([
                 'Status'  => 'Error',
@@ -168,7 +169,8 @@ class Biodata2Controller extends Controller
     public function update(Request $request, $id)
     {
         try {
-            $biodata = NewBiodata::findOrFail($id);
+            // $biodata = NewBiodata::findOrFail($id);
+            $this->findVisible($id);
         } catch (ModelNotFoundException) {
             return response()->json([
                 'Status'  => 'Error',
@@ -348,7 +350,8 @@ class Biodata2Controller extends Controller
 
     public function comments($id)
     {
-        $m = NewBiodata::findOrFail($id);
+        // $m = NewBiodata::findOrFail($id);
+        $m = $this->findVisible($id);
         return response()->json(MemberComment::where('fno', $m->fno)->latest()->get());
     }
 
@@ -358,7 +361,8 @@ class Biodata2Controller extends Controller
             'body'   => 'required|string|max:2000',
             'status' => 'nullable|in:active,inactive,retired,deceased',
         ]);
-        $m = NewBiodata::findOrFail($id);
+        // $m = NewBiodata::findOrFail($id);
+        $m = $this->findVisible($id);
 
         $c = MemberComment::create([
             'fno'    => $m->fno,
@@ -411,7 +415,8 @@ class Biodata2Controller extends Controller
         $author = auth()->guard('admin')->user()?->name;
         $now    = now();
 
-        $rows = NewBiodata::whereIn('id', $data['ids'])
+        // $rows = NewBiodata::whereIn('id', $data['ids'])
+        $rows = NewBiodata::visibleTo($this->actor())->whereIn('id', $data['ids'])
             ->whereNotNull('fno')
             ->pluck('fno')
             ->map(fn ($fno) => [
@@ -441,7 +446,7 @@ class Biodata2Controller extends Controller
         $division = $id('division');
 
         return NewBiodata::query()
-            // ->visibleTo($this->actor())      // keep once the zonal/area/divisional admin scope is in
+            ->visibleTo($this->actor())     
             ->select('new_biodatas.*')
             ->addSelect(['latest_status' => MemberComment::select('status')
                 ->whereColumn('member_comments.fno', 'new_biodatas.fno')
@@ -467,6 +472,8 @@ class Biodata2Controller extends Controller
             ->when($division, fn ($query) => $division === 'none'
                 ? $query->whereNull('city')
                 : $query->where('city', $division));
+
+            
     }
 
     private function applySort($query, Request $request)
