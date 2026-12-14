@@ -1140,7 +1140,7 @@ const BiodataDisplay: React.FC = () => {
                           className="w-32 h-32 object-cover rounded-lg border border-green-200"
                         />
                         <span
-                          onClick={ () => navigate('/admin/biometrics') }
+                          // onClick={ () => navigate('/admin/biometrics') }
                           className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 rounded-lg cursor-pointer transition-opacity"
                         >
                           <span className="text-white text-[11px] font-semibold">Change</span>
@@ -1148,7 +1148,7 @@ const BiodataDisplay: React.FC = () => {
                       </div>
                     ) : (
                       <div
-                        onClick={ () => navigate('/admin/biometrics') }
+                        // onClick={ () => navigate('/admin/biometrics') }
                         className="flex flex-col items-center justify-center w-32 h-32 rounded-lg border-2 border-dashed border-gray-200 bg-gray-50 text-gray-400 gap-2 cursor-pointer hover:border-green-300 hover:bg-green-50 transition-colors"
                         aria-disabled={true}
                       >
