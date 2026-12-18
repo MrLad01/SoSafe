@@ -12,7 +12,7 @@ const ACTIONS: [string, string][] = [
   ['person.search', 'Searches'], ['person.list', 'List views'], ['person.edit_open', 'Opened edit form'],
   ['person.update', 'Edits'], ['person.bulk', 'Bulk assign'], ['person.export', 'Downloads'],
   ['person.create', 'New members'], ['person.delete', 'Deletions'], ['person.access_denied', 'Blocked access'],
-  ['comment', 'Comments'], ['admin', 'Admin management'], ['import', 'Imports'],
+  ['comment', 'Comments'], ['admin', 'Admin management'], ['import', 'Imports'], ['location', 'Zones / areas / divisions']
 ];
 
 const badge = (s: string) =>
@@ -22,7 +22,7 @@ const badge = (s: string) =>
 
 const Details = ({ d }: { d: any }) => {
   if (!d) return <span className="text-gray-400">No extra details</span>;
-  const { changes, ...rest } = d;
+  const { changes, ids, ...rest } = d;
   return (
     <div className="space-y-1 text-xs">
       {changes && Object.entries(changes).map(([field, c]: any) => (
@@ -31,6 +31,7 @@ const Details = ({ d }: { d: any }) => {
           {' → '}<span className="text-green-700">{String(c.to ?? '—')}</span>
         </div>
       ))}
+      {ids && <div><b>{ids.length}</b> people affected</div>}
       {Object.keys(rest).length > 0 && (
         <pre className="whitespace-pre-wrap break-words text-[0.7rem] text-gray-600">{JSON.stringify(rest, null, 2)}</pre>
       )}
@@ -47,7 +48,9 @@ const AuditLog: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<number | null>(null);
-  const [f, setF] = useState({ search: '', action: '', status: '', from: '', to: '' });
+  const [f, setF] = useState({ search: '', action: '', status: '', user: '', person: '', person_id: '', from: '', to: '' });
+  const [personLabel, setPersonLabel] = useState('');
+  const [actors, setActors] = useState<any[]>([]);
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -64,6 +67,11 @@ const AuditLog: React.FC = () => {
     return () => clearTimeout(t);
   }, [page, f, token]);
 
+  useEffect(() => {
+    axios.get(`${API}/audit-logs/actors`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => setActors(r.data)).catch(() => {});
+  }, [token]);
+
   const set = (k: string, v: string) => { setPage(1); setF(p => ({ ...p, [k]: v })); };
 
   return (
@@ -75,7 +83,7 @@ const AuditLog: React.FC = () => {
           <span className="text-sm text-gray-500"><b className="text-gray-900">{total.toLocaleString()}</b> events</span>
         </div>
 
-        <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-sm">
+        <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-sm">
           <input value={f.search} onChange={e => set('search', e.target.value)} placeholder="Search user, person, action…"
                  className="border border-gray-300 rounded-lg px-3 py-2 lg:col-span-2" />
           <select value={f.action} onChange={e => set('action', e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 bg-white">
@@ -89,7 +97,19 @@ const AuditLog: React.FC = () => {
             <input type="date" value={f.from} onChange={e => set('from', e.target.value)} className="border border-gray-300 rounded-lg px-2 py-2 w-full" />
             <input type="date" value={f.to} onChange={e => set('to', e.target.value)} className="border border-gray-300 rounded-lg px-2 py-2 w-full" />
           </div>
+          <select value={f.user} onChange={e => set('user', e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 bg-white">
+            <option value="">Any admin</option>
+            {actors.map(a => <option key={a.user_email} value={a.user_email}>{a.user_name} ({a.user_role})</option>)}
+          </select>
+          <input value={f.person} onChange={e => set('person', e.target.value)} placeholder="Person: name or form no" className="border border-gray-300 rounded-lg px-3 py-2" />
         </div>
+
+        {f.person_id && (
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1 text-sm text-green-800">
+            Everything that happened to <b>{personLabel}</b>
+            <button onClick={() => { set('person_id', ''); setPersonLabel(''); }} className="underline">Clear</button>
+          </div>
+        )}
 
         {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded">{error}</div>}
 
@@ -115,10 +135,22 @@ const AuditLog: React.FC = () => {
                     <td className="px-4 py-2.5">{r.target_label ?? '—'}</td>
                     <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${badge(r.status)}`}>{r.status}</span></td>
                     <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{r.ip ?? '—'}</td>
+                    <td className="px-4 py-2.5">
+                      {r.target_type === 'person' ? (
+                        <button className="text-left text-[#006838] underline"
+                                onClick={e => { e.stopPropagation(); setPersonLabel(r.target_label); set('person_id', r.target_id); }}>
+                          {r.target_label}
+                        </button>
+                      ) : (r.target_label ?? '—')}
+                    </td>
                   </tr>
-                  {open === r.id && (
+                  {/* {open === r.id && (
                     <tr className="bg-gray-50"><td colSpan={6} className="px-4 py-3"><Details d={r.details} /></td></tr>
-                  )}
+                  )} */}
+                  <Details d={r.details} />
+                  <div className="mt-2 text-[0.7rem] text-gray-400">
+                    IP {r.ip ?? '—'}{r.ip_chain ? ` · forwarded: ${r.ip_chain}` : ''} · {r.user_agent}
+                  </div>
                 </React.Fragment>
               ))}
               {!loading && rows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-400">No activity found.</td></tr>}

@@ -221,6 +221,11 @@ class UserController extends Controller
             ->when($request->status, fn ($q, $v) => $q->where('status', $v))
             ->when($request->from,   fn ($q, $v) => $q->where('created_at', '>=', $v))
             ->when($request->to,     fn ($q, $v) => $q->where('created_at', '<', \Carbon\Carbon::parse($v)->addDay()))
+            ->when($request->input('user'), fn ($q, $v) => $q->where('user_email', $v))
+            ->when($request->input('person'), fn ($q, $v) => $q->where('target_label', 'ilike', "%{$v}%"))
+            ->when($request->input('person_id'), fn ($q, $v) => $q->where(fn ($w) => $w
+                ->where(fn ($t) => $t->where('target_type', 'person')->where('target_id', (string) $v))
+                ->orWhereJsonContains('details->ids', (int) $v)))
             ->when($request->search, fn ($q, $v) => $q->where(fn ($w) => $w
                 ->where('user_name', 'ilike', "%{$v}%")
                 ->orWhere('user_email', 'ilike', "%{$v}%")
@@ -233,6 +238,17 @@ class UserController extends Controller
             'data' => $logs->items(),
             'meta' => ['current_page' => $logs->currentPage(), 'last_page' => $logs->lastPage(), 'total' => $logs->total()],
         ]);
+    }
+
+    public function auditActors()
+    {
+        if (auth()->guard('admin')->user()?->role !== 'superadmin') {
+            return response()->json(['error' => 'Forbidden'], 403);
+        }
+        return response()->json(
+            AuditLog::query()->whereNotNull('user_email')
+                ->select('user_email', 'user_name', 'user_role')->distinct()->orderBy('user_name')->get()
+        );
     }
 
 }

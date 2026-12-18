@@ -23,6 +23,7 @@ use App\Http\Controllers\ZoneController;
 use App\Http\Controllers\AreaController;
 use App\Http\Controllers\DivisionController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\LocationMoveController;
 
 /*
 |--------------------------------------------------------------------------
@@ -62,8 +63,13 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     Route::post('/reset', [UserController::class, 'ResetLoginAttempt']);
     Route::get('/reset-all', [UserController::class, 'ResetAllLoginAttempt']);
     Route::get('/admins', [UserController::class, 'getAdmins']);
+    
     Route::get('/audit', [UserController::class, 'auditTrail']);
-    Route::get('/audit-logs', [UserController::class, 'auditLogs']);   
+    Route::get('/audit-logs', [UserController::class, 'auditLogs']);  
+    Route::get('/audit-logs/actors', [UserController::class, 'auditActors']); 
+
+    Route::post('zone-divisions/{id}/move', [LocationMoveController::class, 'moveDivision']);
+    Route::post('areas/{id}/move',          [LocationMoveController::class, 'moveArea']);
 
     // Route::get('/biodata2',       [Biodata2Controller::class, 'index']);
     // Route::get('/biodata2/{id}',  [Biodata2Controller::class, 'show']);

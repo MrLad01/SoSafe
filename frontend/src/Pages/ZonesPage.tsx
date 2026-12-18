@@ -41,6 +41,7 @@ const ZoneAreaDivisionTable: React.FC = () => {
   const [modal, setModal]                   = useState<ModalState>({ open: false });
   const [inputVal, setInputVal]             = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const [moving, setMoving] = useState<{ kind: 'area' | 'division'; item: any } | null>(null);
 
   const fetchZones = async () => {
     try {
@@ -60,6 +61,7 @@ const ZoneAreaDivisionTable: React.FC = () => {
 
   const openAdd  = (type: 'zone' | 'area' | 'division', parentId?: number) => { setInputVal(''); setModal({ open: true, type, mode: 'add', parentId }); };
   const openEdit = (type: 'zone' | 'area' | 'division', record: any)        => { setInputVal(record.name); setModal({ open: true, type, mode: 'edit', record }); };
+  const openMove = (type: 'area' | 'division', record: any)        => { setInputVal(record.name); setModal({ open: true, type, mode: 'edit', record }); };
   const closeModal = () => setModal({ open: false });
 
   const handleSave = async () => {

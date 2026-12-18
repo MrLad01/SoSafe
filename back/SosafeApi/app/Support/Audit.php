@@ -9,7 +9,8 @@ class Audit
     public static function log(string $action, string $status = 'success', ?Model $target = null, array $details = [], $actor = null): void
     {
         try {
-            $u   = $actor ?? auth()->guard('admin')->user();
+            // $u   = $actor ?? auth()->guard('admin')->user();
+            $u   = $actor ?? auth()->guard('admin')->user() ?? auth()->user();
             $req = request();
             [$type, $id, $label] = self::describe($target);
 
@@ -25,7 +26,9 @@ class Audit
                 'target_id'    => $id,
                 'target_label' => $label,
                 'details'      => $details ?: null,
-                'ip'           => $req?->ip(),
+                // 'ip'           => $req?->ip(),
+                'ip'           => getRealIP(),
+                'ip_chain'     => substr((string) $req?->header('X-Forwarded-For'), 0, 255) ?: null,
                 'user_agent'   => substr((string) $req?->userAgent(), 0, 255),
             ]);
         } catch (\Throwable $e) {
