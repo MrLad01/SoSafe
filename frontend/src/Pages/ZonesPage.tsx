@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import SideBar from '../components/SideBar';
+import MoveLocationModal from '../components/MoveLocationModal';
 import * as XLSX from 'xlsx';
 
 interface Division { id: number; name: string; area_id?: number; }
@@ -26,6 +27,7 @@ const EditIcon  = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColo
 const TrashIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3"><polyline points="5 7 15 7"/><path d="M8 7V4h4v3"/><rect x="4" y="7" width="12" height="10" rx="2"/></svg>;
 const SpinIcon  = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-4 h-4 animate-spin"><path d="M12 2a10 10 0 0 1 10 10"/></svg>;
 const DownloadIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="M10 3v10"/><polyline points="6 9 10 13 14 9"/><path d="M3 16h14"/></svg>;
+const MoveIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3"><path d="M3 10h14"/><polyline points="12 5 17 10 12 15"/></svg>;
 
 const ZoneAreaDivisionTable: React.FC = () => {
   const { token, user } = useAuth();
@@ -61,7 +63,7 @@ const ZoneAreaDivisionTable: React.FC = () => {
 
   const openAdd  = (type: 'zone' | 'area' | 'division', parentId?: number) => { setInputVal(''); setModal({ open: true, type, mode: 'add', parentId }); };
   const openEdit = (type: 'zone' | 'area' | 'division', record: any)        => { setInputVal(record.name); setModal({ open: true, type, mode: 'edit', record }); };
-  const openMove = (type: 'area' | 'division', record: any)        => { setInputVal(record.name); setModal({ open: true, type, mode: 'edit', record }); };
+  // const openMove = (type: 'area' | 'division', record: any) => { setInputVal(record.name); setModal({ open: true, type, mode: 'edit', record }); };
   const closeModal = () => setModal({ open: false });
 
   const handleSave = async () => {
@@ -157,7 +159,7 @@ const ZoneAreaDivisionTable: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen bg-green-50">
+    <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-green-50">
       <SideBar />
 
       <div className="flex-1 overflow-y-auto p-7">
@@ -299,6 +301,7 @@ const ZoneAreaDivisionTable: React.FC = () => {
                                   { isSuperAdmin && (
                                     <div className="flex gap-1.5" onClick={e => e.stopPropagation()}>
                                       <button onClick={() => openAdd('division', area.id)}  className="flex items-center gap-1 text-[11px] font-semibold text-[#006838] border border-green-300 hover:bg-green-50 hover:border-[#006838] px-2.5 py-1 rounded-md transition-colors"><PlusIcon /> Division</button>
+                                      <button onClick={() => setMoving({ kind: 'area', item: area })} title="Move to another zone" className="flex items-center gap-1 text-[11px] font-semibold text-blue-600 border border-blue-200 hover:bg-blue-50 hover:border-blue-400 px-2.5 py-1 rounded-md transition-colors"><MoveIcon /> Move</button>
                                       <button onClick={() => openEdit('area', area)}         className="flex items-center gap-1 text-[11px] font-semibold text-yellow-600 border border-yellow-200 hover:bg-yellow-50 hover:border-yellow-400 px-2.5 py-1 rounded-md transition-colors"><EditIcon /></button>
                                       <button onClick={() => handleDelete('area', area.id)} className="flex items-center gap-1 text-[11px] font-semibold text-red-500 border border-red-200 hover:bg-red-50 hover:border-red-400 px-2.5 py-1 rounded-md transition-colors"><TrashIcon /></button>
                                     </div>
@@ -317,6 +320,7 @@ const ZoneAreaDivisionTable: React.FC = () => {
                                           <span className="flex-1 text-sm font-medium text-green-900">{div.name}</span>
                                           { isSuperAdmin && (
                                             <div className="flex gap-1">
+                                              <button onClick={() => setMoving({ kind: 'division', item: div })} title="Move to another area" className="flex items-center gap-1 text-[11px] font-semibold text-blue-600 border border-blue-200 hover:bg-blue-50 hover:border-blue-400 px-2.5 py-1 rounded-md transition-colors"><MoveIcon /> Move</button>
                                               <button onClick={() => openEdit('division', div)}          className="flex items-center gap-1 text-[11px] font-semibold text-yellow-600 border border-yellow-200 hover:bg-yellow-50 hover:border-yellow-400 px-2.5 py-1 rounded-md transition-colors"><EditIcon /></button>
                                               <button onClick={() => handleDelete('division', div.id)} className="flex items-center gap-1 text-[11px] font-semibold text-red-500 border border-red-200 hover:bg-red-50 hover:border-red-400 px-2.5 py-1 rounded-md transition-colors"><TrashIcon /></button>
                                             </div>
@@ -397,6 +401,15 @@ const ZoneAreaDivisionTable: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+      {moving && (
+        <MoveLocationModal
+          kind={moving.kind}
+          item={moving.item}
+          zones={zones}
+          onClose={() => setMoving(null)}
+          onDone={() => { setMoving(null); fetchZones(); }}
+        />
       )}
     </div>
   );
