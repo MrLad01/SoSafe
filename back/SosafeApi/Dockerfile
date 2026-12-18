@@ -104,12 +104,17 @@ RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache \
 # /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisor.conf' > /usr/local/bin/docker-entrypoint.sh \
 #     && chmod +x /usr/local/bin/docker-entrypoint.sh
 
+# COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+#     && chmod +x /usr/local/bin/docker-entrypoint.sh
+
 COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+RUN sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' /usr/local/bin/docker-entrypoint.sh \
     && chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # Expose port 80
 EXPOSE 80
 
 # Set the entrypoint
-ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+# ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+ENTRYPOINT ["sh", "/usr/local/bin/docker-entrypoint.sh"]
