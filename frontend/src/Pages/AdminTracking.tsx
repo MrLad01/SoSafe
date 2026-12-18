@@ -15,25 +15,83 @@ const ACTIONS: [string, string][] = [
   ['comment', 'Comments'], ['admin', 'Admin management'], ['import', 'Imports'], ['location', 'Zones / areas / divisions']
 ];
 
+interface LocationMaps {
+  zoneMap: Record<number, string>;
+  areaMap: Record<number, string>;
+  divisionMap: Record<number, string>;
+}
+
+const buildLocationMaps = (zones: any[]): LocationMaps => {
+  const zoneMap: Record<number, string> = {};
+  const areaMap: Record<number, string> = {};
+  const divisionMap: Record<number, string> = {};
+
+  (zones ?? []).forEach(zone => {
+    zoneMap[zone.id] = zone.name;
+    (zone.areas ?? []).forEach((area: any) => {
+      areaMap[area.id] = area.name;
+      (area.divisions ?? []).forEach((division: any) => {
+        divisionMap[division.id] = division.name;
+      });
+    });
+  });
+
+  return { zoneMap, areaMap, divisionMap };
+};
+
+const formatLocationValue = (field: string, value: any, maps: LocationMaps): string => {
+  if (value === null || value === undefined || value === '') return '—';
+  const id = Number(value);
+  if (!Number.isNaN(id)) {
+    if (field === 'zone') return maps.zoneMap[id] ?? String(value);
+    if (field === 'area') return maps.areaMap[id] ?? String(value);
+    if (field === 'city' || field === 'division') return maps.divisionMap[id] ?? String(value);
+  }
+  return String(value);
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  city: 'division',
+};
+
 const badge = (s: string) =>
   s === 'success' ? 'bg-green-100 text-green-800'
   : s === 'denied' ? 'bg-amber-100 text-amber-800'
   : 'bg-red-100 text-red-700';
 
-const Details = ({ d }: { d: any }) => {
+const Details = ({ d, maps }: { d: any; maps: LocationMaps }) => {
   if (!d) return <span className="text-gray-400">No extra details</span>;
   const { changes, ids, ...rest } = d;
+
+  // Resolve any zone / area / city / division IDs present in extra details
+  const resolvedRest: Record<string, any> = {};
+  Object.entries(rest).forEach(([k, v]) => {
+    if (['zone', 'area', 'city', 'division'].includes(k)) {
+      resolvedRest[FIELD_LABELS[k] ?? k] = formatLocationValue(k, v, maps);
+    } else {
+      resolvedRest[k] = v;
+    }
+  });
+
   return (
     <div className="space-y-1 text-xs">
       {changes && Object.entries(changes).map(([field, c]: any) => (
         <div key={field}>
-          <b>{field}</b>: <span className="text-red-600 line-through">{String(c.from ?? '—')}</span>
-          {' → '}<span className="text-green-700">{String(c.to ?? '—')}</span>
+          <b>{FIELD_LABELS[field] ?? field}</b>:{' '}
+          <span className="text-red-600 line-through">
+            {formatLocationValue(field, c.from, maps)}
+          </span>
+          {' → '}
+          <span className="text-green-700">
+            {formatLocationValue(field, c.to, maps)}
+          </span>
         </div>
       ))}
       {ids && <div><b>{ids.length}</b> people affected</div>}
-      {Object.keys(rest).length > 0 && (
-        <pre className="whitespace-pre-wrap break-words text-[0.7rem] text-gray-600">{JSON.stringify(rest, null, 2)}</pre>
+      {Object.keys(resolvedRest).length > 0 && (
+        <pre className="whitespace-pre-wrap break-words text-[0.7rem] text-gray-600">
+          {JSON.stringify(resolvedRest, null, 2)}
+        </pre>
       )}
     </div>
   );
@@ -51,6 +109,11 @@ const AuditLog: React.FC = () => {
   const [f, setF] = useState({ search: '', action: '', status: '', user: '', person: '', person_id: '', from: '', to: '' });
   const [personLabel, setPersonLabel] = useState('');
   const [actors, setActors] = useState<any[]>([]);
+  const [locationMaps, setLocationMaps] = useState<LocationMaps>({
+    zoneMap: {},
+    areaMap: {},
+    divisionMap: {},
+  });
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -68,8 +131,15 @@ const AuditLog: React.FC = () => {
   }, [page, f, token]);
 
   useEffect(() => {
-    axios.get(`${API}/audit-logs/actors`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => setActors(r.data)).catch(() => {});
+    const auth = { headers: { Authorization: `Bearer ${token}` } };
+
+    Promise.all([
+      axios.get(`${API}/audit-logs/actors`, auth).catch(() => ({ data: [] })),
+      axios.get(`${API}/locations`, auth).catch(() => ({ data: [] })),
+    ]).then(([actorsRes, locationsRes]) => {
+      setActors(actorsRes.data);
+      setLocationMaps(buildLocationMaps(locationsRes.data));
+    });
   }, [token]);
 
   const set = (k: string, v: string) => { setPage(1); setF(p => ({ ...p, [k]: v })); };
@@ -122,19 +192,20 @@ const AuditLog: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {loading && <tr><td colSpan={6} className="p-6 text-center"><Loader2 className="inline h-5 w-5 animate-spin" /></td></tr>}
+              {loading && (
+                <tr><td colSpan={6} className="p-6 text-center"><Loader2 className="inline h-5 w-5 animate-spin" /></td></tr>
+              )}
+
               {!loading && rows.map(r => (
                 <React.Fragment key={r.id}>
-                  <tr onClick={() => setOpen(open === r.id ? null : r.id)} className="hover:bg-gray-50 cursor-pointer">
+                  <tr onClick={() => setOpen(open === r.id ? null : r.id)}
+                      className={`cursor-pointer hover:bg-gray-50 ${open === r.id ? 'bg-gray-50' : ''}`}>
                     <td className="px-4 py-2.5 whitespace-nowrap text-gray-600">{new Date(r.created_at).toLocaleString()}</td>
                     <td className="px-4 py-2.5">
                       <div className="font-medium text-gray-900">{r.user_name ?? '—'}</div>
                       <div className="text-xs text-gray-500">{[r.user_role, r.user_scope].filter(Boolean).join(' · ')}</div>
                     </td>
                     <td className="px-4 py-2.5 font-mono text-xs whitespace-nowrap">{r.action}</td>
-                    <td className="px-4 py-2.5">{r.target_label ?? '—'}</td>
-                    <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${badge(r.status)}`}>{r.status}</span></td>
-                    <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{r.ip ?? '—'}</td>
                     <td className="px-4 py-2.5">
                       {r.target_type === 'person' ? (
                         <button className="text-left text-[#006838] underline"
@@ -143,17 +214,28 @@ const AuditLog: React.FC = () => {
                         </button>
                       ) : (r.target_label ?? '—')}
                     </td>
+                    <td className="px-4 py-2.5">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${badge(r.status)}`}>{r.status}</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{r.ip ?? '—'}</td>
                   </tr>
-                  {/* {open === r.id && (
-                    <tr className="bg-gray-50"><td colSpan={6} className="px-4 py-3"><Details d={r.details} /></td></tr>
-                  )} */}
-                  <Details d={r.details} />
-                  <div className="mt-2 text-[0.7rem] text-gray-400">
-                    IP {r.ip ?? '—'}{r.ip_chain ? ` · forwarded: ${r.ip_chain}` : ''} · {r.user_agent}
-                  </div>
+
+                  {open === r.id && (
+                    <tr className="bg-gray-50">
+                      <td colSpan={6} className="px-4 py-3">
+                        <Details d={r.details} maps={locationMaps} />
+                        <div className="mt-2 break-words text-[0.7rem] text-gray-400">
+                          IP {r.ip ?? '—'}{r.ip_chain ? ` · forwarded: ${r.ip_chain}` : ''} · {r.user_agent}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                 </React.Fragment>
               ))}
-              {!loading && rows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-400">No activity found.</td></tr>}
+
+              {!loading && rows.length === 0 && (
+                <tr><td colSpan={6} className="p-6 text-center text-gray-400">No activity found.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
