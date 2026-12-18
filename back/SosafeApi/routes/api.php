@@ -98,7 +98,7 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     Route::get('/import/progress/{importId}', [ExcelController::class, 'progress']);
     Route::get('/import/status/{importId}', [ExcelController::class, 'status']);
 
-    Route::get('/export',         [ExcelController::class, 'download']);
+    // Route::get('/export',         [ExcelController::class, 'download']);
     Route::post('/new/data',      [NewBiodataController::class, 'storeBiodata']);
     Route::get('/new/records/all',[NewBiodataController::class, 'getAllRecords']);
     Route::get('/check/{name?}',  [ExcelController::class, 'check']);
