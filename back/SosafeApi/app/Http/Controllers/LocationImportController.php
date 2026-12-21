@@ -18,16 +18,23 @@ class LocationImportController extends Controller
     private array $warnings = [];
     private array $cols = [];
     private array $seen = [];
+    private bool $restore = false;
 
     public function import(Request $request)
     {
         $request->validate([
             'file'    => 'required|file|mimes:xlsx,xls,csv,txt|max:10240',
             'dry_run' => 'nullable|boolean',
+            'restore_ids' => 'nullable|boolean'
         ]);
 
         $dry  = $request->boolean('dry_run');
+        $this->restore = $request->boolean('restore_ids');
+        if ($this->restore && (DB::table('zones')->exists() || DB::table('areas')->exists() || DB::table('divisions')->exists())) {
+            return response()->json(['message' => 'Restore mode only works when zones, areas and divisions are all empty.'], 422);
+        }
         $file = $request->file('file');
+
 
         // FastExcel needs a real extension on the path
         $ext = strtolower($file->getClientOriginalExtension() ?: 'xlsx');
@@ -96,6 +103,11 @@ class LocationImportController extends Controller
             }
 
             $dry ? DB::rollBack() : DB::commit();
+            if ($this->restore && !$dry) {
+                foreach (['zones', 'areas', 'divisions'] as $t) {
+                    DB::statement("SELECT setval(pg_get_serial_sequence('$t','id'), COALESCE((SELECT MAX(id) FROM $t), 1))");
+                }
+            }
         } catch (\Throwable $e) {
             DB::rollBack();
             report($e);
@@ -130,6 +142,17 @@ class LocationImportController extends Controller
         if ($id) {
             $it = $this->items[$table][$id] ?? null;
             if (!$it) {
+                if ($this->restore && $name !== '' && ($p === null || $parent)) {
+                    if ($this->sibling($table, $parent, $name)) {
+                        $this->warn($line, "$label \"$name\" already exists under a different ID - skipped");
+                        return null;
+                    }
+                    $attrs = ['id' => $id, 'name' => $name] + ($p ? [$p => $parent] : []);
+                    DB::table($table)->insert($attrs + $this->stamp($table));
+                    $this->items[$table][$id] = $attrs;
+                    $this->created[$table]++;
+                    return $attrs;
+                }
                 $this->warn($line, "$label ID $id does not exist - row skipped");
                 return null;
             }

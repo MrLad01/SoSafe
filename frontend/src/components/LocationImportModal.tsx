@@ -21,6 +21,7 @@ const LocationImportModal: React.FC<{ onClose: () => void; onDone: () => void }>
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [restore, setRestore] = useState(false);
 
   const send = async (dry: boolean) => {
     if (!file) return;
@@ -29,6 +30,7 @@ const LocationImportModal: React.FC<{ onClose: () => void; onDone: () => void }>
       const fd = new FormData();
       fd.append('file', file);
       fd.append('dry_run', dry ? '1' : '0');
+      fd.append('restore_ids', restore ? '1' : '0');
       const r = await axios.post<Result>(`${BASE}/locations/import`, fd, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -62,6 +64,11 @@ const LocationImportModal: React.FC<{ onClose: () => void; onDone: () => void }>
             onChange={e => { setFile(e.target.files?.[0] ?? null); setResult(null); setError(''); }}
             className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-green-50 file:px-3 file:py-2 file:text-[#006838]"
           />
+
+          <label className="flex items-center gap-2 text-xs text-gray-600">
+            <input type="checkbox" checked={restore} onChange={e => { setRestore(e.target.checked); setResult(null); }} />
+            Restore mode: keep the IDs from the file (only for empty tables)
+          </label>
 
           {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-700">{error}</div>}
 
