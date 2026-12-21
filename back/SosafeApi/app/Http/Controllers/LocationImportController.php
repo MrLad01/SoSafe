@@ -17,6 +17,7 @@ class LocationImportController extends Controller
     private array $renamed = [];
     private array $warnings = [];
     private array $cols = [];
+    private array $seen = [];
 
     public function import(Request $request)
     {
@@ -136,7 +137,20 @@ class LocationImportController extends Controller
                 $this->warn($line, "$label \"{$it['name']}\" belongs to a different parent - use the Move button. Row skipped");
                 return null;
             }
+            $key = "$table:$id";
+
+            // Same ID repeated on other rows (the sheet repeats zone/area names on every row)
+            if ($name !== '' && isset($this->seen[$key])) {
+                if (!in_array($name, $this->seen[$key], true)) {
+                    $this->seen[$key][] = $name;
+                    $this->warn($line, "$label ID $id has different names on different rows - the first change was kept");
+                }
+                return $it;
+            }
+
             if ($name !== '' && $name !== $it['name']) {
+                $this->seen[$key] = [$it['name'], $name];
+
                 if ($this->sibling($table, $p ? (int) $it[$p] : null, $name, $id)) {
                     $this->warn($line, "Cannot rename $label \"{$it['name']}\" to \"$name\": that name already exists there");
                 } else {
