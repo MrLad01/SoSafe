@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import SideBar from '../components/SideBar';
 import MoveLocationModal from '../components/MoveLocationModal';
+import LocationImportModal from '../components/LocationImportModal';
 import * as XLSX from 'xlsx';
 
 interface Division { id: number; name: string; area_id?: number; }
@@ -44,6 +45,7 @@ const ZoneAreaDivisionTable: React.FC = () => {
   const [inputVal, setInputVal]             = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const [moving, setMoving] = useState<{ kind: 'area' | 'division'; item: any } | null>(null);
+  const [showImport, setShowImport] = useState(false);
 
   const fetchZones = async () => {
     try {
@@ -191,12 +193,21 @@ const ZoneAreaDivisionTable: React.FC = () => {
               </button>
 
               {isSuperAdmin && (
-                <button
-                  onClick={() => openAdd('zone')}
-                  className="flex items-center gap-2 bg-[#006838] hover:bg-[#004d28] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors shadow-sm"
-                >
-                  <PlusIcon /> Add New Zone
-                </button>
+                <>
+                  <button
+                    onClick={() => setShowImport(true)}
+                    className="flex items-center gap-2 text-[#006838] border border-green-300 hover:bg-green-50 hover:border-[#006838] text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
+                  >
+                    Import from Excel
+                  </button>
+
+                  <button
+                    onClick={() => openAdd('zone')}
+                    className="flex items-center gap-2 bg-[#006838] hover:bg-[#004d28] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors shadow-sm"
+                  >
+                    <PlusIcon /> Add New Zone
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -411,6 +422,8 @@ const ZoneAreaDivisionTable: React.FC = () => {
           onDone={() => { setMoving(null); fetchZones(); }}
         />
       )}
+
+      {showImport && <LocationImportModal onClose={() => setShowImport(false)} onDone={fetchZones} />}
     </div>
   );
 };

@@ -24,6 +24,7 @@ use App\Http\Controllers\AreaController;
 use App\Http\Controllers\DivisionController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\LocationMoveController;
+use App\Http\Controllers\LocationImportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -154,6 +155,9 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     Route::put('zone-divisions/{division}',[DivisionController::class, 'updateDivision']);
     Route::delete('zone-divisions/{division}',[DivisionController::class, 'destroyDivision']);
 });
+
+Route::middleware([JwtMiddleware::class, 'role:superadmin'])
+    ->post('/locations/import', [LocationImportController::class, 'import']);
 
 // ─── Zonal command routes ────────────────────────────────────────────────────
 Route::middleware([JwtMiddleware::class, 'role:zonal_command', 'login_attempt'])->group(function () {
