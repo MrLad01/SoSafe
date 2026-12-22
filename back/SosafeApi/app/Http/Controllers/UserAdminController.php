@@ -38,44 +38,91 @@ class UserAdminController extends Controller
     // }
 
     // User login
+    // public function login(Request $request)
+    // {
+    //     $credentials = $request->only('email', 'password');
+
+    //     try {
+    //         // if (! $token = auth()->guard('admin')->attempt($credentials)) {
+    //         if (!auth()->guard('admin')->attempt($credentials)) {
+    //             // auditTrail('login','invalid credential');
+    //             // $user = UserAdmin::where('email', $request->email)->first();
+    //             // $user->invalid_login_attempts +=1;
+    //             // $user->save();
+    //             // return response()->json(['error' => 'Invalid credentials'], 401);
+    //             $user = UserAdmin::where('email', $request->email)->first();
+    //             if ($user) {
+    //                 $user->invalid_login_attempts += 1;
+    //                 $user->save();
+    //             }
+    //             Audit::log('auth.login_failed', 'failed', null, ['email' => $request->email]);
+    //             return response()->json(['error' => 'Invalid credentials'], 401);
+    //         }
+
+    //         // Get the authenticated user.
+    //         $user = auth()->guard('admin')->user();
+    //         $user->login_attempt +=1;
+    //         $user->save();
+    //         // (optional) Attach the role to the token.
+
+    //         $user->forceFill(['last_seen' => now()])->save();
+         
+    //         // $token = JWTAuth::claims(['role' => $user->role])->fromUser($user);
+    //         $token = JWTAuth::claims([
+    //             'role'  => $user->role,
+    //             'guard' => 'admin',
+    //         ])->fromUser($user);
+    //         // auditTrail('login','success');
+    //         Audit::log('auth.login', 'success', null, [], $user);
+    //         return response()->json(compact('token','user'));
+    //     } catch (JWTException $e) {
+    //         return response()->json(['error' => 'Could not create token'], 500);
+    //     }
+    // }
+
+    // User login: form number + email (username) + password
     public function login(Request $request)
     {
-        $credentials = $request->only('email', 'password');
+        $request->validate([
+            'fno'      => 'required|string',
+            'email'    => 'required|email',
+            'password' => 'required|string',
+        ]);
+
+        $fno = strtoupper(preg_replace('/\s+/', '', (string) $request->fno));
 
         try {
-            // if (! $token = auth()->guard('admin')->attempt($credentials)) {
-            if (!auth()->guard('admin')->attempt($credentials)) {
-                // auditTrail('login','invalid credential');
-                // $user = UserAdmin::where('email', $request->email)->first();
-                // $user->invalid_login_attempts +=1;
-                // $user->save();
-                // return response()->json(['error' => 'Invalid credentials'], 401);
-                $user = UserAdmin::where('email', $request->email)->first();
+            $passwordOk = (bool) auth()->guard('admin')->attempt($request->only('email', 'password'));
+
+            $user = $passwordOk
+                ? auth()->guard('admin')->user()
+                : UserAdmin::where('email', $request->email)->first();
+
+            $fnoOk = $user && $user->fno
+                && strtoupper(preg_replace('/\s+/', '', $user->fno)) === $fno;
+
+            if (!$passwordOk || !$fnoOk) {
                 if ($user) {
                     $user->invalid_login_attempts += 1;
                     $user->save();
                 }
-                Audit::log('auth.login_failed', 'failed', null, ['email' => $request->email]);
-                return response()->json(['error' => 'Invalid credentials'], 401);
+                Audit::log('auth.login_failed', 'failed', null, ['email' => $request->email, 'fno' => $fno]);
+                return response()->json(['error' => 'Invalid form number, email or password'], 401);
             }
 
-            // Get the authenticated user.
-            $user = auth()->guard('admin')->user();
-            $user->login_attempt +=1;
-            $user->save();
-            // (optional) Attach the role to the token.
-
+            $user->login_attempt += 1;
+            $user->invalid_login_attempts = 0;
             $user->forceFill(['last_seen' => now()])->save();
-         
-            // $token = JWTAuth::claims(['role' => $user->role])->fromUser($user);
+
             $token = JWTAuth::claims([
                 'role'  => $user->role,
                 'guard' => 'admin',
             ])->fromUser($user);
-            // auditTrail('login','success');
+
             Audit::log('auth.login', 'success', null, [], $user);
-            return response()->json(compact('token','user'));
+            return response()->json(compact('token', 'user'));
         } catch (JWTException $e) {
+            report($e);
             return response()->json(['error' => 'Could not create token'], 500);
         }
     }
@@ -99,8 +146,8 @@ class UserAdminController extends Controller
     // User logout
     public function logout()
     {
+        Audit::log('auth.logout', 'success'); 
         JWTAuth::invalidate(JWTAuth::getToken());
-        auditTrail('logout','success');
         return response()->json(['message' => 'Successfully logged out']);
     }
     public function imageUpload(Request $request){

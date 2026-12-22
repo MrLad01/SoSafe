@@ -24,6 +24,7 @@ const OfficerLoginPage = (): JSX.Element => {
   const [loading, setLoading]         = useState(false);
   const [error, setError]             = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [fno, setFno] = useState('');
   const navigate                      = useNavigate();
 
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
@@ -95,7 +96,9 @@ const OfficerLoginPage = (): JSX.Element => {
           isAdminLegacy
             ? 'https://sosafe.onrender.com/api/login'
             : 'https://sosafe.onrender.com/api/user/login',
-          { email: formData.email, password: formData.password },
+          isAdminLegacy
+            ? { email: formData.email, password: formData.password }
+            : { fno: fno.trim(), email: formData.email, password: formData.password },
           { timeout: 120000, headers: { 'Content-Type': 'application/json' } }
         );
 
@@ -131,6 +134,7 @@ const OfficerLoginPage = (): JSX.Element => {
     setError('');
     setFormData({ email: '', password: '', role: 'user' });
     setIdNumber('');
+    setFno('');
 
     const updateVH = () => {
       const vh = window.innerHeight * 0.01;
@@ -245,6 +249,26 @@ const OfficerLoginPage = (): JSX.Element => {
                     <option value="admin">Admin</option>
                   </select>
                 </div>
+
+                {formData.role !== 'superadmin' && (
+                  <div>
+                    <label htmlFor="fno" className="block text-sm font-medium text-gray-700 mb-2">Form Number</label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <IdCard className="h-5 w-5 text-gray-400" />
+                      </div>
+                      <input
+                        id="fno"
+                        value={fno}
+                        onChange={e => setFno(e.target.value.toUpperCase())}
+                        className="pl-10 w-full py-3 px-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
+                        placeholder="e.g. S000894A"
+                        required
+                        disabled={loading}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">

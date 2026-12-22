@@ -25,6 +25,7 @@ use App\Http\Controllers\DivisionController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\LocationMoveController;
 use App\Http\Controllers\LocationImportController;
+use App\Http\Controllers\AdminBulkAssignController;
 
 /*
 |--------------------------------------------------------------------------
@@ -59,18 +60,18 @@ Route::get('/biodata2/form/phone/{phoneNo}', [Biodata2Controller::class, 'findBy
 Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {    
     // Route::post('user/register', [UserController::class, 'createAdmin']);
     
-    Route::post('/edit/admin', [UserController::class, 'editAdmin']);
-    Route::post('/create/admin', [UserController::class, 'addAdmin']);
-    Route::post('/reset', [UserController::class, 'ResetLoginAttempt']);
-    Route::get('/reset-all', [UserController::class, 'ResetAllLoginAttempt']);
-    Route::get('/admins', [UserController::class, 'getAdmins']);
+    // Route::post('/edit/admin', [UserController::class, 'editAdmin']);
+    // Route::post('/create/admin', [UserController::class, 'addAdmin']);
+    // Route::post('/reset', [UserController::class, 'ResetLoginAttempt']);
+    // Route::get('/reset-all', [UserController::class, 'ResetAllLoginAttempt']);
+    // Route::get('/admins', [UserController::class, 'getAdmins']);
     
-    Route::get('/audit', [UserController::class, 'auditTrail']);
-    Route::get('/audit-logs', [UserController::class, 'auditLogs']);  
-    Route::get('/audit-logs/actors', [UserController::class, 'auditActors']); 
+    // Route::get('/audit', [UserController::class, 'auditTrail']);
+    // Route::get('/audit-logs', [UserController::class, 'auditLogs']);  
+    // Route::get('/audit-logs/actors', [UserController::class, 'auditActors']); 
 
-    Route::post('zone-divisions/{id}/move', [LocationMoveController::class, 'moveDivision']);
-    Route::post('areas/{id}/move',          [LocationMoveController::class, 'moveArea']);
+    // Route::post('zone-divisions/{id}/move', [LocationMoveController::class, 'moveDivision']);
+    // Route::post('areas/{id}/move',          [LocationMoveController::class, 'moveArea']);
 
     // Route::get('/biodata2',       [Biodata2Controller::class, 'index']);
     // Route::get('/biodata2/{id}',  [Biodata2Controller::class, 'show']);
@@ -88,16 +89,16 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
 
     // Route::post('/members', [MemberController::class, 'store']);
 
-    Route::post('/assign/personnel',        [UserController::class, 'assignPersonnel']);
-    Route::post('/assign/personnel/update', [UserController::class, 'updatePersonnel']);
-    Route::post('/delete/admin',            [UserController::class, 'deleteAdmin']);
+    // Route::post('/assign/personnel',        [UserController::class, 'assignPersonnel']);
+    // Route::post('/assign/personnel/update', [UserController::class, 'updatePersonnel']);
+    // Route::post('/delete/admin',            [UserController::class, 'deleteAdmin']);
 
     // ── Excel import (corrected) ──────────────────────────────────────────────
-    Route::post('/import',        [ExcelController::class, 'import']);
+    // Route::post('/import',        [ExcelController::class, 'import']);
 
 
-    Route::get('/import/progress/{importId}', [ExcelController::class, 'progress']);
-    Route::get('/import/status/{importId}', [ExcelController::class, 'status']);
+    // Route::get('/import/progress/{importId}', [ExcelController::class, 'progress']);
+    // Route::get('/import/status/{importId}', [ExcelController::class, 'status']);
 
     // Route::get('/export',         [ExcelController::class, 'download']);
     Route::post('/new/data',      [NewBiodataController::class, 'storeBiodata']);
@@ -156,8 +157,32 @@ Route::middleware([JwtMiddleware::class,'role:admin'])->group(function () {
     Route::delete('zone-divisions/{division}',[DivisionController::class, 'destroyDivision']);
 });
 
-Route::middleware([JwtMiddleware::class, 'role:superadmin'])
-    ->post('/locations/import', [LocationImportController::class, 'import']);
+Route::middleware([JwtMiddleware::class, 'role:superadmin'])->group(function () {
+    Route::post('/locations/import', [LocationImportController::class, 'import']);
+    Route::post('/assign/bulk',      [AdminBulkAssignController::class, 'import']);
+
+    Route::post('/edit/admin', [UserController::class, 'editAdmin']);
+    Route::post('/create/admin', [UserController::class, 'addAdmin']);
+    Route::post('/reset', [UserController::class, 'ResetLoginAttempt']);
+    Route::get('/reset-all', [UserController::class, 'ResetAllLoginAttempt']);
+    Route::get('/admins', [UserController::class, 'getAdmins']);
+    
+    Route::get('/audit', [UserController::class, 'auditTrail']);
+    Route::get('/audit-logs', [UserController::class, 'auditLogs']);  
+    Route::get('/audit-logs/actors', [UserController::class, 'auditActors']); 
+
+    Route::post('zone-divisions/{id}/move', [LocationMoveController::class, 'moveDivision']);
+    Route::post('areas/{id}/move',          [LocationMoveController::class, 'moveArea']);
+
+    Route::post('/assign/personnel',        [UserController::class, 'assignPersonnel']);
+    Route::post('/assign/personnel/update', [UserController::class, 'updatePersonnel']);
+    Route::post('/delete/admin',            [UserController::class, 'deleteAdmin']);
+
+    Route::post('/import',        [ExcelController::class, 'import']);
+
+    Route::get('/import/progress/{importId}', [ExcelController::class, 'progress']);
+    Route::get('/import/status/{importId}', [ExcelController::class, 'status']);
+});
 
 // ─── Zonal command routes ────────────────────────────────────────────────────
 Route::middleware([JwtMiddleware::class, 'role:zonal_command', 'login_attempt'])->group(function () {

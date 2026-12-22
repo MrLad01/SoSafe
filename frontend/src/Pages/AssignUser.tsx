@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Plus, Trash2, Edit2, Save, X, CheckCircle, AlertCircle, RotateCcw } from 'lucide-react';
 import SideBar from '../components/SideBar';
+import BulkAssignModal from '../components/BulkAssignModal';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 
@@ -24,6 +25,7 @@ const AssignUser: React.FC = () => {
   const isSuperAdmin = user?.role === 'superadmin';
   const [users, setUsers] = useState<User[]>([]);
   const [showForm, setShowForm] = useState(false);
+  const [showBulk, setShowBulk] = useState(false);
   const [showResponseModal, setShowResponseModal] = useState(false);
   const [responseMessage, setResponseMessage] = useState('');
   const [responseType, setResponseType] = useState<'success' | 'error'>('success');
@@ -384,17 +386,25 @@ const AssignUser: React.FC = () => {
         )}
         { isSuperAdmin && (<div className="mb-6 flex justify-between items-center">
             <h1 className="text-2xl font-bold text-gray-800">Assign User</h1>
-            <button
-              onClick={() => {
-                  setEditingUser(null);
-                  // setFormData({ email: '', name: '', area: '', role: 'divisional_command', password: '', confirmPassword: '' });
-                  setShowForm(true);
-              }}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-            >
-            <Plus size={20} />
-            Add New User
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowBulk(true)}
+                className="flex items-center gap-2 px-4 py-2 border border-green-600 text-green-700 rounded-lg hover:bg-green-50 transition-colors"
+              >
+                Import from Excel
+              </button>
+              <button
+                onClick={() => {
+                    setEditingUser(null);
+                    // setFormData({ email: '', name: '', area: '', role: 'divisional_command', password: '', confirmPassword: '' });
+                    setShowForm(true);
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+              >
+              <Plus size={20} />
+              Add New User
+              </button>
+            </div>
         </div>)}
 
         {/* Search Bar */}
@@ -772,6 +782,7 @@ const AssignUser: React.FC = () => {
           </div>
         </div>
         {showResponseModal && <ResponseModal />}
+        {showBulk && <BulkAssignModal onClose={() => setShowBulk(false)} onDone={reloadUsers} />}
     </div>
   );
 };
