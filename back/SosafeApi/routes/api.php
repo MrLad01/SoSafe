@@ -26,6 +26,7 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\LocationMoveController;
 use App\Http\Controllers\LocationImportController;
 use App\Http\Controllers\AdminBulkAssignController;
+use App\Http\Controllers\AuditExportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -171,6 +172,10 @@ Route::middleware([JwtMiddleware::class, 'role:superadmin'])->group(function () 
     Route::get('/audit-logs', [UserController::class, 'auditLogs']);  
     Route::get('/audit-logs/actors', [UserController::class, 'auditActors']); 
 
+    Route::get('/audit-logs/summary', [AuditExportController::class, 'summary']);
+    Route::get('/audit-logs/export',  [AuditExportController::class, 'export']);
+    Route::post('/audit-logs/purge',  [AuditExportController::class, 'purge']);
+
     Route::post('zone-divisions/{id}/move', [LocationMoveController::class, 'moveDivision']);
     Route::post('areas/{id}/move',          [LocationMoveController::class, 'moveArea']);
 
@@ -182,6 +187,8 @@ Route::middleware([JwtMiddleware::class, 'role:superadmin'])->group(function () 
 
     Route::get('/import/progress/{importId}', [ExcelController::class, 'progress']);
     Route::get('/import/status/{importId}', [ExcelController::class, 'status']);
+
+    Route::delete('/biodata2/{id}', [Biodata2Controller::class, 'destroy']);
 });
 
 // ─── Zonal command routes ────────────────────────────────────────────────────

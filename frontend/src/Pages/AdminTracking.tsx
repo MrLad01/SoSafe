@@ -12,7 +12,7 @@ const ACTIONS: [string, string][] = [
   ['person.search', 'Searches'], ['person.list', 'List views'], ['person.edit_open', 'Opened edit form'],
   ['person.update', 'Edits'], ['person.bulk', 'Bulk assign'], ['person.export', 'Downloads'],
   ['person.create', 'New members'], ['person.delete', 'Deletions'], ['person.access_denied', 'Blocked access'],
-  ['comment', 'Comments'], ['admin', 'Admin management'], ['import', 'Imports'], ['location', 'Zones / areas / divisions']
+  ['comment', 'Comments'], ['admin', 'Admin management'], ['import', 'Imports'], ['location', 'Zones / areas / divisions'], ['audit', 'Log exports / clean-ups']
 ];
 
 interface LocationMaps {
@@ -114,6 +114,9 @@ const AuditLog: React.FC = () => {
     areaMap: {},
     divisionMap: {},
   });
+  const [working, setWorking] = useState(false);
+  const [purge, setPurge] = useState<{ max_id: number; count: number; oldest: string; newest: string } | null>(null);
+  const [confirmText, setConfirmText] = useState('');
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -144,13 +147,70 @@ const AuditLog: React.FC = () => {
 
   const set = (k: string, v: string) => { setPage(1); setF(p => ({ ...p, [k]: v })); };
 
+  const hdr = { Authorization: `Bearer ${token}` };
+
+  const saveBlob = (blob: Blob) => {
+    if (!blob || blob.size === 0) throw new Error('empty file');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `audit_log_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const fetchSummary = async () => (await axios.get(`${API}/audit-logs/summary`, { headers: hdr })).data;
+  const fetchFile = (upTo: number) =>
+    axios.get(`${API}/audit-logs/export`, { params: { up_to_id: upTo }, headers: hdr, responseType: 'blob' });
+
+  const exportOnly = async () => {
+    setWorking(true); setError('');
+    try {
+      const s = await fetchSummary();
+      if (!s.count) { setError('The audit log is empty.'); return; }
+      saveBlob((await fetchFile(s.max_id)).data);
+    } catch { setError('Export failed. Please try again.'); }
+    finally { setWorking(false); }
+  };
+
+  const startPurge = async () => {
+    setError('');
+    try {
+      const s = await fetchSummary();
+      if (!s.count) { setError('The audit log is already empty.'); return; }
+      setConfirmText(''); setPurge(s);
+    } catch (e) { setError(apiError(e)); }
+  };
+
+  const exportAndEmpty = async () => {
+    if (!purge) return;
+    setWorking(true); setError('');
+    try {
+      saveBlob((await fetchFile(purge.max_id)).data);          // throws if the file didn't arrive
+      await axios.post(`${API}/audit-logs/purge`,
+        { up_to_id: purge.max_id, expected_count: purge.count }, { headers: hdr });
+      setPurge(null); setPage(1); setF(p => ({ ...p }));        // reload the list
+    } catch {
+      setError('Export or clean-up failed. Nothing is deleted unless the file downloaded.');
+      setPurge(null);
+    } finally { setWorking(false); }
+  };
+
   return (
     <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-gray-100">
       <SideBar />
       <div className="flex-1 min-w-0 overflow-auto p-4 md:p-8">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-xl md:text-2xl font-bold text-gray-800">Audit Trail</h1>
-          <span className="text-sm text-gray-500"><b className="text-gray-900">{total.toLocaleString()}</b> events</span>
+          <div className="flex items-center gap-2">
+            <button onClick={exportOnly} disabled={working} className="px-3 py-1.5 text-xs border border-gray-300 rounded-lg bg-white disabled:opacity-50">
+              Export to Excel
+            </button>
+            <button onClick={startPurge} disabled={working} className="px-3 py-1.5 text-xs border border-red-300 text-red-700 rounded-lg bg-white disabled:opacity-50">
+              Export &amp; empty log
+            </button>
+            <span className="text-sm text-gray-500"><b className="text-gray-900">{total.toLocaleString()}</b> events</span>
+          </div>
         </div>
 
         <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-sm">
@@ -252,6 +312,29 @@ const AuditLog: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {purge && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => !working && setPurge(null)}>
+          <div className="w-full max-w-md rounded-lg bg-white p-6" onClick={e => e.stopPropagation()}>
+            <h2 className="text-lg font-bold text-red-700 mb-2">Export and empty the audit log</h2>
+            <p className="text-sm text-gray-700 mb-3">
+              <b>{purge.count.toLocaleString()}</b> events ({new Date(purge.oldest).toLocaleDateString()} to {new Date(purge.newest).toLocaleDateString()})
+              will be downloaded to Excel, then <b>permanently deleted</b> from the system. Keep the file safe.
+            </p>
+            <p className="text-xs text-gray-500 mb-2">Type EMPTY to confirm.</p>
+            <input value={confirmText} onChange={e => setConfirmText(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 mb-4" />
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setPurge(null)} disabled={working} className="px-4 py-2 text-sm border border-gray-300 rounded-lg">Cancel</button>
+              <button onClick={exportAndEmpty} disabled={confirmText !== 'EMPTY' || working}
+                      className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg disabled:opacity-50">
+                {working ? 'Working…' : 'Export & empty'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}        
+
     </div>
   );
 };

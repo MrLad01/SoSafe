@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Plus, Trash2, Edit2, Save, X, CheckCircle, AlertCircle, RotateCcw } from 'lucide-react';
 import SideBar from '../components/SideBar';
 import BulkAssignModal from '../components/BulkAssignModal';
+import * as XLSX from 'xlsx';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 
@@ -82,6 +83,25 @@ const AssignUser: React.FC = () => {
   const formatDate = (date :string ) => {
     return new Date(date).toLocaleDateString();
   }
+
+  const exportUsers = () => {
+    const rows = users.map(u => ({
+      Name: u.name,
+      Email: u.email,
+      'Form No': u.fno ?? '',
+      Role: roleLabel[u.role] ?? u.role,
+      'Responsible for': scopeLabel(u) ?? '',
+      'Date Assigned': u.created_at ? new Date(u.created_at).toLocaleString() : '',
+      'Last Login': u.last_seen ? new Date(u.last_seen).toLocaleString() : '',
+      'Login Attempts Today': u.login_attempt,
+      'Invalid Attempts': u.invalid_login_attempts,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [28, 32, 12, 18, 30, 20, 20, 12, 12].map(wch => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Assigned users');
+    XLSX.writeFile(wb, `assigned_users_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -387,6 +407,9 @@ const AssignUser: React.FC = () => {
         { isSuperAdmin && (<div className="mb-6 flex justify-between items-center">
             <h1 className="text-2xl font-bold text-gray-800">Assign User</h1>
             <div className="flex gap-2">
+              <button onClick={exportUsers} className="flex items-center gap-2 px-4 py-2 border border-green-600 text-green-700 rounded-lg hover:bg-green-50 transition-colors">
+                Export to Excel
+              </button>
               <button
                 onClick={() => setShowBulk(true)}
                 className="flex items-center gap-2 px-4 py-2 border border-green-600 text-green-700 rounded-lg hover:bg-green-50 transition-colors"

@@ -132,7 +132,9 @@ class Biodata2Controller extends Controller
         try {
             $biodata = $this->applySort($this->filteredQuery($request), $request)->paginate(100);
 
-            Audit::log($request->filled('search') ? 'person.search' : 'person.list', 'success', null, array_filter(['search' => $request->search, 'zone' => $request->zone, 'area' => $request->area, 'division' => $request->division, 'page' => $request->page, 'results' => $biodata->total()]));
+            Audit::log($request->filled('search') ? 'person.search' : 'person.list', 'success', null, array_filter(['search' => $request->search, 'zone' => $request->zone, 'area' => $request->area, 'division' => $request->division, 'page' => $request->page, 'results' => $biodata->total()])
+            
+            );
 
             return response()->json([
                 'data' => $this->maskCollection($biodata->items()),
@@ -187,11 +189,22 @@ class Biodata2Controller extends Controller
     //     }
     // }
 
+    // public function show($id)
+    // {
+    //     try {
+    //         $biodata = $this->findVisible($id);
+    //         return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
+    //     } catch (ModelNotFoundException) {
+    //         return response()->json(['Status' => 'Error', 'Message' => "Biodata with ID {$id} not found"], 404);
+    //     }
+
+    //     Audit::log('person.view', 'success', $biodata);
+    //     return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
+    // }
     public function show($id)
     {
         try {
             $biodata = $this->findVisible($id);
-            return response()->json(['data' => $this->maskRecord($biodata->toArray())]);
         } catch (ModelNotFoundException) {
             return response()->json(['Status' => 'Error', 'Message' => "Biodata with ID {$id} not found"], 404);
         }
@@ -264,7 +277,7 @@ class Biodata2Controller extends Controller
             return response()->json(['Status' => 'Error', 'Message' => "Biodata with ID {$id} not found"], 404);
         }
 
-        $restrictedFields = ['fno', 'dob'];
+        $restrictedFields = ['fno', 'sname', 'dob'];
 
         $data = $request->only([
             'fno', 'sname', 'fname', 'oname', 'dob',
@@ -338,23 +351,46 @@ class Biodata2Controller extends Controller
             ], 403);
         }
 
+        // try {
+        //     $biodata = NewBiodata::findOrFail($id);
+        // } catch (ModelNotFoundException) {
+        //     return response()->json([
+        //         'Status'  => 'Error',
+        //         'Message' => "Biodata with ID {$id} not found",
+        //     ], 404);
+        // }
+
+        // $biodata->delete();
+
+        // Audit::log('person.delete', 'success', $biodata, ['snapshot' => $biodata->only(['id','fno','sname','fname','oname','zone','area','city','phone','nin'])]);
+
+        // return response()->json([
+        //     'Status'  => 'Success',
+        //     'Message' => "Record {$id} deleted successfully",
+        // ]);
+
         try {
             $biodata = NewBiodata::findOrFail($id);
         } catch (ModelNotFoundException) {
-            return response()->json([
-                'Status'  => 'Error',
-                'Message' => "Biodata with ID {$id} not found",
-            ], 404);
+            return response()->json(['Status' => 'Error', 'Message' => "Biodata with ID {$id} not found"], 404);
         }
 
-        $biodata->delete();
+        // don't leave an admin login pointing at a person who no longer exists
+        if ($biodata->fno && DB::table('user_admins')->whereRaw('upper(fno) = ?', [strtoupper($biodata->fno)])->exists()) {
+            Audit::log('person.delete', 'denied', $biodata, ['reason' => 'person is an admin']);
+            return response()->json(['message' => 'This person is an admin. Remove their admin account first.'], 409);
+        }
+
+        DB::transaction(function () use ($biodata) {
+            // comments are linked by form number, not a foreign key, so they would not block the delete;
+            // remove them so they don't reattach if the same form number is imported again
+            MemberComment::where('fno', $biodata->fno)->delete();
+            $biodata->delete();
+        });
 
         Audit::log('person.delete', 'success', $biodata, ['snapshot' => $biodata->only(['id','fno','sname','fname','oname','zone','area','city','phone','nin'])]);
 
-        return response()->json([
-            'Status'  => 'Success',
-            'Message' => "Record {$id} deleted successfully",
-        ]);
+        return response()->json(['Status' => 'Success', 'Message' => "Record {$id} deleted successfully"]);
     }
 
     /**
@@ -523,6 +559,11 @@ class Biodata2Controller extends Controller
         //     'zone' => $area->zone_id,   // zone follows the area
         //     'city' => null,
         // ]);
+
+        Audit::log('person.bulk_area', 'success', null, [
+            'area' => $area->name, 'zone_id' => $area->zone_id,
+            'requested' => count($data['ids']), 'updated' => $updated,
+        ]);
 
         return response()->json(['updated' => $updated]);
     }
