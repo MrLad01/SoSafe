@@ -27,6 +27,7 @@ use App\Http\Controllers\LocationMoveController;
 use App\Http\Controllers\LocationImportController;
 use App\Http\Controllers\AdminBulkAssignController;
 use App\Http\Controllers\AuditExportController;
+use App\Http\Controllers\PersonnelBulkImportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -189,6 +190,8 @@ Route::middleware([JwtMiddleware::class, 'role:superadmin'])->group(function () 
     Route::get('/import/status/{importId}', [ExcelController::class, 'status']);
 
     Route::delete('/biodata2/{id}', [Biodata2Controller::class, 'destroy']);
+
+    Route::post('/personnel/bulk-import', [PersonnelBulkImportController::class, 'import']);
 });
 
 // ─── Zonal command routes ────────────────────────────────────────────────────

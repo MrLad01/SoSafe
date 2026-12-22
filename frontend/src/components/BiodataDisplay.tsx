@@ -6,6 +6,7 @@ import axios from 'axios';
 import { apiError } from '../utils/apiError';
 import { format, parseISO } from 'date-fns';
 import { Search, ChevronLeft, ChevronRight, Loader2, Download, Lock, UserIcon } from 'lucide-react';
+import PersonnelImportModal from '../components/PersonnelImportModal';
 
 // The sentinel value the backend sends when DOB is restricted
 const MASKED_DOB = '****-**-**';
@@ -141,6 +142,8 @@ const BiodataDisplay: React.FC = () => {
   const [sortBy, setSortBy] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [totalRecords, setTotalRecords] = useState(0);
+
+  const [showImport, setShowImport] = useState(false);
 
   const canMoveAreas = user?.role !== 'area_admin';
 
@@ -624,12 +627,17 @@ const BiodataDisplay: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
           <h2 className="text-xl sm:text-2xl font-bold">Biodata Records</h2>
           {user?.role === 'superadmin' && (
-          <button onClick={fetchAllRecords} className="flex items-center justify-center px-4 py-2 bg-[#006838] text-white rounded-lg hover:bg-green-600 transition-colors">
-            {/* <Download className="h-4 w-4 mr-2" />
-            Download All Records */}
-            <Download className="h-4 w-4 mr-2" />
-            {hasFilters || search ? `Download Filtered (${totalRecords.toLocaleString()})` : 'Download All Records'}
-          </button>
+            <>
+              <button onClick={() => setShowImport(true)} className="px-4 py-2 border border-green-600 text-green-700 rounded-lg hover:bg-green-50">
+                Bulk upload
+              </button>
+              <button onClick={fetchAllRecords} className="flex items-center justify-center px-4 py-2 bg-[#006838] text-white rounded-lg hover:bg-green-600 transition-colors">
+                {/* <Download className="h-4 w-4 mr-2" />
+                Download All Records */}
+                <Download className="h-4 w-4 mr-2" />
+                {hasFilters || search ? `Download Filtered (${totalRecords.toLocaleString()})` : 'Download All Records'}
+              </button>
+            </>
           )}
         </div>
 
@@ -1317,6 +1325,7 @@ const BiodataDisplay: React.FC = () => {
           </div>
         </div>
       )}
+      {showImport && <PersonnelImportModal onClose={() => setShowImport(false)} onDone={fetchRecords} />}
     </div>
   );
 }
