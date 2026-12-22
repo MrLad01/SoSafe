@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import * as XLSX from 'xlsx';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { apiError } from '../utils/apiError';
 import { format, parseISO } from 'date-fns';
 import { Search, ChevronLeft, ChevronRight, Loader2, Download, Lock, UserIcon } from 'lucide-react';
 
@@ -454,6 +455,19 @@ const BiodataDisplay: React.FC = () => {
 
       return updated;
     });
+  };
+
+  const handleDeleteRecord = async () => {
+    if (!selectedRecord) return;
+    const who = `${selectedRecord.fname ?? ''} ${selectedRecord.sname ?? ''} (${selectedRecord.fno})`.trim();
+    if (!window.confirm(`Permanently delete ${who}? This cannot be undone.`)) return;
+    try {
+      await axios.delete(`${api}/${selectedRecord.id}`, auth);
+      setSelectedRecord(null); setIsEditing(false); setComments([]);
+      await fetchRecords();
+    } catch (e) {
+      window.alert(apiError(e));
+    }
   };
 
   const handleSave = async () => {
@@ -1005,6 +1019,14 @@ const BiodataDisplay: React.FC = () => {
               }
             </div>
             <div className="flex gap-2">
+              {!isEditing && isSuperAdmin && (
+                <button
+                  onClick={handleDeleteRecord}
+                  className="px-4 py-2 text-sm font-medium text-red-600 border border-red-300 hover:bg-red-50 rounded-lg transition-colors"
+                >
+                  Delete
+                </button>
+              )}
               {!isEditing && (
                 <button
                   onClick={openEdit}
