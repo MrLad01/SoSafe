@@ -39,15 +39,8 @@ class ProcessExcelChunk implements ShouldQueue
                 // Keys are already CASE_UPPER from ImportExcelFile's callback
                 $zoneId     = $zones[strtoupper(trim((string)($line['ZONE'] ?? '')))]     ?? null;
                 $areaId     = $areas[strtoupper(trim((string)($line['AREA'] ?? '')))]     ?? null;
-                // $divisionId = $divisions[strtoupper(trim((string)($line['CITY'] ?? '')))] ?? null;
-                $divisionId = null;
-                if ($divisionName !== '') {
-                    if ($areaId !== null && isset($divisionsByArea[$areaId][$divisionName])) {
-                        $divisionId = $divisionsByArea[$areaId][$divisionName];
-                    } else {
-                        $divisionId = $divisions[$divisionName] ?? null;
-                    }
-                }
+                $divisionId = $divisions[strtoupper(trim((string)($line['CITY'] ?? $line['DIVISION'] ?? '')))] ?? null;
+            
 
                 // ── All keys lowercase to match the actual PostgreSQL column names ──
                 $dataToInsert[] = [
