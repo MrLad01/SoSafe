@@ -19,6 +19,7 @@ const PersonnelImportModal: React.FC<{ onClose: () => void; onDone: () => void }
   const [error, setError] = useState('');
   const [res, setRes] = useState<any>(null);
   const [show, setShow] = useState<'all' | 'new' | 'exists' | 'review' | 'invalid'>('all');
+  const [picked, setPicked] = useState<Set<number>>(new Set());
 
   const run = async (dry: boolean) => {
     if (!file) return;
@@ -28,6 +29,7 @@ const PersonnelImportModal: React.FC<{ onClose: () => void; onDone: () => void }
       fd.append('file', file);
       fd.append('dry_run', dry ? '1' : '0');
       fd.append('with_review', withReview ? '1' : '0');
+      picked.forEach(r => fd.append('add_rows[]', String(r)));
       const { data } = await axios.post('https://sosafe.onrender.com/api/personnel/bulk-import', fd,
         { headers: { Authorization: `Bearer ${token}` }, timeout: 300000 });
       setRes(data);
@@ -37,7 +39,7 @@ const PersonnelImportModal: React.FC<{ onClose: () => void; onDone: () => void }
   };
 
   const s = res?.summary;
-  const toAdd = s ? s.new + (withReview ? s.review : 0) : 0;
+  const toAdd = s ? s.new + (withReview ? s.review : picked.size) : 0;
   const rows = (res?.rows ?? []).filter((r: any) => show === 'all' || r.status === show);
 
   return (
@@ -49,7 +51,7 @@ const PersonnelImportModal: React.FC<{ onClose: () => void; onDone: () => void }
         </p>
 
         <div className="flex flex-wrap items-center gap-3 mb-4">
-          <input type="file" accept=".xlsx,.xls,.csv" onChange={e => { setFile(e.target.files?.[0] ?? null); setRes(null); }} />
+          <input type="file" accept=".xlsx,.xls,.csv" onChange={e => { setFile(e.target.files?.[0] ?? null); setRes(null); setPicked(new Set()); }} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={withReview} onChange={e => { setWithReview(e.target.checked); }} />
             Also add possible duplicates (name-only matches)
@@ -83,7 +85,7 @@ const PersonnelImportModal: React.FC<{ onClose: () => void; onDone: () => void }
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-gray-50 text-left text-gray-500">
                   <tr><th className="p-2">Row</th><th className="p-2">Name</th><th className="p-2">Department</th>
-                      <th className="p-2">Result</th><th className="p-2">Why</th><th className="p-2">Matches</th></tr>
+                      <th className="p-2">Result</th><th className="p-2">Why</th><th className="p-2">Matches</th><th className="p-2">Add?</th></tr>
                 </thead>
                 <tbody>
                   {rows.map((r: any) => (
@@ -94,6 +96,12 @@ const PersonnelImportModal: React.FC<{ onClose: () => void; onDone: () => void }
                       <td className="p-2"><span className={`px-2 py-0.5 rounded-full ${badge[r.status]}`}>{r.status}</span></td>
                       <td className="p-2">{r.reason}</td>
                       <td className="p-2 text-gray-500">{r.matched ?? '—'}</td>
+                      <td className="p-2">
+                        {r.status === 'review' && !withReview && (
+                            <input type="checkbox" checked={picked.has(r.row)}
+                                onChange={() => setPicked(p => { const n = new Set(p); n.has(r.row) ? n.delete(r.row) : n.add(r.row); return n; })} />
+                        )}
+                        </td>
                     </tr>
                   ))}
                 </tbody>

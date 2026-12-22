@@ -33,10 +33,14 @@ class PersonnelBulkImportController extends Controller
             'file'        => 'required|file|mimes:xlsx,xls,csv,txt|max:20480',
             'dry_run'     => 'nullable',
             'with_review' => 'nullable',
+            'add_rows'   => 'nullable|array',
+            'add_rows.*' => 'integer',
         ]);
 
         $dry        = filter_var($request->input('dry_run', true), FILTER_VALIDATE_BOOLEAN);
-        $withReview = filter_var($request->input('with_review', false), FILTER_VALIDATE_BOOLEAN);
+        $withReview = filter_var($request->input('with_review', false), 
+        FILTER_VALIDATE_BOOLEAN);
+        $addRows = array_map('intval', (array) $request->input('add_rows', []));
 
         $sheets = Excel::toArray(new \stdClass, $request->file('file'));
         [$grid, $headerAt, $cols] = $this->findTable($sheets);
@@ -108,7 +112,7 @@ class PersonnelBulkImportController extends Controller
             $count[$status]++;
             $out[] = $base + ['status' => $status, 'reason' => $reason, 'matched' => $matched];
 
-            if ($status === 'new' || ($status === 'review' && $withReview)) {
+            if ($status === 'new' || ($status === 'review' && ($withReview || in_array($line, $addRows, true)))) {
                 $toInsert[] = [
                     'fno'   => $fno,
                     'sname' => $this->upper($this->stripTitles($sname)) ?: $this->upper($sname),
