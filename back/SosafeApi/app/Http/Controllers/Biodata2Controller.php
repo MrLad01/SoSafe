@@ -132,9 +132,12 @@ class Biodata2Controller extends Controller
         try {
             $biodata = $this->applySort($this->filteredQuery($request), $request)->paginate(100);
 
-            Audit::log($request->filled('search') ? 'person.search' : 'person.list', 'success', null, array_filter(['search' => $request->search, 'zone' => $request->zone, 'area' => $request->area, 'division' => $request->division, 'page' => $request->page, 'results' => $biodata->total()])
-            
-            );
+            if ($request->filled('search') || $request->filled('zone') || $request->filled('area') || $request->filled('division')) {
+                Audit::log($request->filled('search') ? 'person.search' : 'person.list', 'success', null, array_filter([
+                    'search' => $request->search, 'zone' => $request->zone, 'area' => $request->area,
+                    'division' => $request->division, 'page' => $request->page, 'results' => $biodata->total(),
+                ])); 
+            }
 
             return response()->json([
                 'data' => $this->maskCollection($biodata->items()),
@@ -290,26 +293,45 @@ class Biodata2Controller extends Controller
         $blocked = [];   // fields this user tried to change but isn't allowed to
 
         if ($this->isScoped()) {
-            $actor = $this->actor();
-            $ok = $actor->role === 'zonal_admin'
-                && !empty($data['area'])
-                && Area::where('id', $data['area'])->where('zone_id', $actor->zone_id)->exists();
+            $actor       = $this->actor();
+            $currentArea = $biodata->getOriginal('area');
+            $wantArea    = !empty($data['area']) ? $data['area'] : $currentArea;
 
-            if ($ok) {
+            // only a zonal admin may move someone to another area, and only inside their own zone
+            $areaChanged = (string) $wantArea !== (string) $currentArea;
+            $areaAllowed = $areaChanged
+                && $actor->role === 'zonal_admin'
+                && Area::where('id', $wantArea)->where('zone_id', $actor->zone_id)->exists();
+
+            if ($areaChanged && !$areaAllowed) {
+                $blocked[] = 'area';
+            }
+
+            $area = $areaAllowed ? $wantArea : $currentArea;
+            unset($data['zone'], $data['area']);
+            if ($areaAllowed) {
+                $data['area'] = $area;
                 $data['zone'] = $actor->zone_id;
-                if ((string) $data['area'] !== (string) $biodata->getOriginal('area')) {
-                    $data['city'] = null;                       // area moved: division no longer applies
-                } elseif (!empty($data['city'])
-                    && !Division::where('id', $data['city'])->where('area_id', $data['area'])->exists()) {
-                    unset($data['city']);                       // division must belong to the area
-                }
-            } else {
-                foreach (['zone', 'area', 'city'] as $f) {
-                    if (array_key_exists($f, $data) && (string) $data[$f] !== (string) $biodata->getOriginal($f)) {
-                        $blocked[] = $f;
+            }
+
+            // the division must belong to the person's (new) area
+            if (array_key_exists('city', $data)) {
+                $city  = $data['city'] === '' ? null : $data['city'];
+                $valid = $city === null
+                    || ($area && Division::where('id', $city)->where('area_id', $area)->exists());
+
+                if ($valid) {
+                    $data['city'] = $city;
+                } elseif ($areaAllowed) {
+                    $data['city'] = null;              // moved to a new area: old division no longer applies
+                } else {
+                    if ((string) $city !== (string) $biodata->getOriginal('city')) {
+                        $blocked[] = 'city';
                     }
+                    unset($data['city']);
                 }
-                unset($data['zone'], $data['area'], $data['city']);
+            } elseif ($areaAllowed) {
+                $data['city'] = null;
             }
         }
 
