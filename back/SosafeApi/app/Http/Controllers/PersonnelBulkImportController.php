@@ -11,20 +11,33 @@ use Maatwebsite\Excel\Facades\Excel;
 class PersonnelBulkImportController extends Controller
 {
     private const FNO_PATTERN = '/^[A-Za-z]\d{5,7}[A-Za-z]?$/';
-    private const FNO_PREFIX = 'P';
+    private const FNO_PREFIX  = 'P';
+
+    /** Ranks and titles that appear inside names. Add any you see in the Review list. */
+    private const TITLES = [
+        'COMDR', 'CDR', 'COMMANDER', 'CSC', 'DSC', 'ASC', 'SSC', 'SC', 'CC', 'DCC', 'DC', 'ADC', 'ACC',
+        'OPS', 'INT', 'ADMIN', 'TRAINING', 'DEPUTY', 'ASST', 'ASSISTANT',
+        'DR', 'MR', 'MRS', 'MISS', 'MS', 'ALH', 'ALHAJI', 'ALHAJA', 'HAJIA', 'CHIEF', 'PRINCE', 'PRINCESS',
+        'HON', 'ENGR', 'ARCH', 'BARR', 'PASTOR', 'PROF', 'REV', 'EVANG', 'APOSTLE', 'SIR', 'MADAM',
+    ];
+
+    private array $people = [];     // everyone known: database + earlier rows of this file
+    private array $tokIndex = [];   // name word => [person ids]
+    private array $tokList = [];    // distinct name words
+    private array $near = [];       // name word => similar name words (cache)
+    private array $byFno = [], $byNin = [], $byPhone = [];
 
     public function import(Request $request)
     {
         $request->validate([
-            'file'       => 'required|file|mimes:xlsx,xls,csv,txt|max:20480',
-            'dry_run'    => 'nullable',
+            'file'        => 'required|file|mimes:xlsx,xls,csv,txt|max:20480',
+            'dry_run'     => 'nullable',
             'with_review' => 'nullable',
         ]);
 
         $dry        = filter_var($request->input('dry_run', true), FILTER_VALIDATE_BOOLEAN);
         $withReview = filter_var($request->input('with_review', false), FILTER_VALIDATE_BOOLEAN);
 
-        // ---- read the sheet -------------------------------------------------
         $sheets = Excel::toArray(new \stdClass, $request->file('file'));
         [$grid, $headerAt, $cols] = $this->findTable($sheets);
 
@@ -32,14 +45,15 @@ class PersonnelBulkImportController extends Controller
             return response()->json(['message' => 'Could not find a table with SURNAME and FIRST NAME headings.'], 422);
         }
 
-        // ---- index of everybody already in the database ---------------------
-        $idx = ['fno' => [], 'nin' => [], 'phone' => [], 'name' => [], 'namedob' => []];
-        foreach (DB::table('new_biodatas')->select('id', 'fno', 'sname', 'fname', 'nin', 'phone', 'dob')->orderBy('id')->cursor() as $r) {
-            $p = $this->person($r->sname, $r->fname, $r->fno, $r->nin, $r->phone, $r->dob);
-            $this->addToIndex($idx, $p, trim("{$r->fname} {$r->sname}") . ($r->fno ? " ({$r->fno})" : ''));
+        // everybody already in the database
+        $this->people = $this->tokIndex = $this->tokList = $this->near = [];
+        $this->byFno = $this->byNin = $this->byPhone = [];
+
+        foreach (DB::table('new_biodatas')->select('id', 'fno', 'sname', 'fname', 'oname', 'nin', 'phone', 'dob')->orderBy('id')->cursor() as $r) {
+            $p = $this->person($r->sname, $r->fname, $r->oname, $r->fno, $r->nin, $r->phone, $r->dob);
+            $this->register($p, trim("{$r->fname} {$r->sname} {$r->oname}") . ($r->fno ? " ({$r->fno})" : ''));
         }
 
-        // ---- scan every row -------------------------------------------------
         $out = [];
         $toInsert = [];
         $dept = null;
@@ -54,7 +68,6 @@ class PersonnelBulkImportController extends Controller
             $oname = $this->text($get('oname'));
 
             if ($sname === '' && $fname === '') {
-                // a single text cell on its own = a department heading
                 $filled = array_values(array_filter(array_map([$this, 'text'], $row), fn ($v) => $v !== ''));
                 if (count($filled) === 1 && !is_numeric($filled[0])) {
                     $dept = $filled[0];
@@ -80,10 +93,7 @@ class PersonnelBulkImportController extends Controller
             if ($ninDigits !== '' && !$nin) $notes[] = 'NIN is not 11 digits - ignored';
             if ($this->text($get('dob')) !== '' && !$dob) $notes[] = 'date of birth not understood - ignored';
 
-            $base = [
-                'row' => $line, 'dept' => $dept,
-                'name' => trim("$fname $sname"), 'fno' => $fno, 'nin' => $nin, 'phone' => $phone,
-            ];
+            $base = ['row' => $line, 'dept' => $dept, 'name' => trim("$fname $sname"), 'fno' => $fno, 'nin' => $nin, 'phone' => $phone];
 
             if ($sname === '' || $fname === '') {
                 $count['invalid']++;
@@ -91,29 +101,28 @@ class PersonnelBulkImportController extends Controller
                 continue;
             }
 
-            $p = $this->person($sname, $fname, $fno, $nin, $phone, $dob);
-            [$status, $reason, $matched] = $this->classify($idx, $p);
-            if ($notes) $reason = trim($reason . ' ' . '[' . implode('; ', $notes) . ']');
+            $p = $this->person($sname, $fname, $oname, $fno, $nin, $phone, $dob);
+            [$status, $reason, $matched] = $this->classify($p);
+            if ($notes) $reason = trim($reason . ' [' . implode('; ', $notes) . ']');
 
             $count[$status]++;
             $out[] = $base + ['status' => $status, 'reason' => $reason, 'matched' => $matched];
 
             if ($status === 'new' || ($status === 'review' && $withReview)) {
                 $toInsert[] = [
-                    'fno' => $fno, 'sname' => $this->upper($sname), 'fname' => $this->upper($fname),
+                    'fno'   => $fno,
+                    'sname' => $this->upper($this->stripTitles($sname)) ?: $this->upper($sname),
+                    'fname' => $this->upper($fname),
                     'oname' => $oname !== '' ? $this->upper($oname) : null,
-                    'nin' => $nin, 'phone' => $phone, 'dob' => $dob,
-                    'qualification' => $qual !== '' ? $qual : null,
-                    '_row' => $line,
+                    'nin'   => $nin, 'phone' => $phone, 'dob' => $dob,
+                    'qualification' => $qual !== '' ? $this->upper($qual) : null,
                 ];
             }
-            // register it so later rows in the same file are compared against it too
             if ($status === 'new' || $status === 'review') {
-                $this->addToIndex($idx, $p, "row {$line} of this file");
+                $this->register($p, "row {$line} of this file");   // later rows are compared with this one too
             }
         }
 
-        // ---- apply ----------------------------------------------------------
         $created = 0;
         if (!$dry && $toInsert) {
             try {
@@ -127,7 +136,6 @@ class PersonnelBulkImportController extends Controller
                     $batch = [];
 
                     foreach ($toInsert as $t) {
-                        unset($t['_row']);
                         $t['fno']        = $t['fno'] ?: self::FNO_PREFIX . str_pad((string) ++$last, 6, '0', STR_PAD_LEFT);
                         $t['source']     = 'bulk_upload';
                         $t['created_at'] = $now;
@@ -150,88 +158,156 @@ class PersonnelBulkImportController extends Controller
         }
 
         return response()->json([
-            'dry_run' => $dry,
-            'summary' => $count,
-            'created' => $created,
-            'rows'    => array_slice($out, 0, 3000),
+            'dry_run'   => $dry,
+            'summary'   => $count,
+            'created'   => $created,
+            'rows'      => array_slice($out, 0, 3000),
             'truncated' => count($out) > 3000,
         ]);
     }
 
-    /**
-     * Give a new person a form number the same way "Add Member" does.
-     * TODO: wire this to the Add Member generator (paste MemberController::store / fno_counters).
-     */
-    // private function nextFno(): string
-    // {
-    //     throw new \RuntimeException('Form-number generator is not connected yet.');
-    // }
-
     // ------------------------------------------------------------------ matching
 
-    private function classify(array $idx, array $p): array
+    private function classify(array $p): array
     {
-        $names = $p['names'];
-        $same  = fn (array $e) => (bool) array_intersect($names, $e['names']);
+        if ($p['fno'] && isset($this->byFno[$p['fno']])) {
+            $q = $this->people[$this->byFno[$p['fno']]];
+            return $this->nameMatch($p['tokens'], $q['tokens'])
+                ? ['exists', 'Form number already in the database', $q['label']]
+                : ['review', 'Form number belongs to a different name', $q['label']];
+        }
+        if ($p['nin'] && isset($this->byNin[$p['nin']])) {
+            return ['exists', 'NIN already in the database', $this->people[$this->byNin[$p['nin']]]['label']];
+        }
 
-        if ($p['fno'] && isset($idx['fno'][$p['fno']])) {
-            $e = $idx['fno'][$p['fno']];
-            return $same($e) ? ['exists', 'Form number already in the database', $e['label']]
-                             : ['review', 'Form number belongs to a different name', $e['label']];
+        $best = null;
+        foreach ($this->candidates($p['tokens']) as $id) {
+            $q = $this->people[$id];
+            if (!$this->nameMatch($p['tokens'], $q['tokens'])) continue;
+
+            if ($p['dob'] && $p['dob'] === $q['dob'])     return ['exists', 'Same person: similar name and same date of birth', $q['label']];
+            if ($p['phone'] && $p['phone'] === $q['phone']) return ['exists', 'Same person: similar name and same phone number', $q['label']];
+            $best ??= $q;
         }
-        if ($p['nin'] && isset($idx['nin'][$p['nin']])) {
-            return ['exists', 'NIN already in the database', $idx['nin'][$p['nin']]['label']];
+        if ($best) {
+            return ['review', 'Similar name already exists - probably the same person', $best['label']];
         }
-        if ($p['dob']) {
-            foreach ($names as $n) {
-                if (isset($idx['namedob'][$n . '|' . $p['dob']])) {
-                    return ['exists', 'Same name and date of birth', $idx['namedob'][$n . '|' . $p['dob']]['label']];
-                }
-            }
-        }
-        if ($p['phone'] && isset($idx['phone'][$p['phone']])) {
-            $e = $idx['phone'][$p['phone']];
-            return $same($e) ? ['exists', 'Same phone number and name', $e['label']]
-                             : ['review', 'Phone number already used by another name', $e['label']];
-        }
-        foreach ($names as $n) {
-            if (isset($idx['name'][$n])) {
-                return ['review', 'Same name already exists - could be a different person', $idx['name'][$n]['label']];
-            }
+
+        if ($p['phone'] && isset($this->byPhone[$p['phone']])) {
+            return ['review', 'Phone number already used by another name', $this->people[$this->byPhone[$p['phone']][0]]['label']];
         }
         return ['new', 'Not found - will be added', null];
     }
 
-    private function addToIndex(array &$idx, array $p, string $label): void
+    /** Two names match when every word of one (at least 2 words) has a similar word in the other. */
+    private function nameMatch(array $a, array $b): bool
     {
-        $e = ['label' => $label, 'names' => $p['names']];
-        if ($p['fno'])   $idx['fno'][$p['fno']]     ??= $e;
-        if ($p['nin'])   $idx['nin'][$p['nin']]     ??= $e;
-        if ($p['phone']) $idx['phone'][$p['phone']] ??= $e;
-        foreach ($p['names'] as $n) {
-            $idx['name'][$n] ??= $e;
-            if ($p['dob']) $idx['namedob'][$n . '|' . $p['dob']] ??= $e;
+        return $this->covers($a, $b) || $this->covers($b, $a);
+    }
+
+    private function covers(array $x, array $y): bool
+    {
+        if (count($x) < 2) return false;
+        foreach ($x as $t) {
+            $found = false;
+            foreach ($y as $u) {
+                if ($this->tokEq($t, $u)) { $found = true; break; }
+            }
+            if (!$found) return false;
+        }
+        return true;
+    }
+
+    private function tokEq(string $x, string $y): bool
+    {
+        if ($x === $y) return true;
+        $lx = strlen($x); $ly = strlen($y); $m = min($lx, $ly);
+        if ($m >= 4 && (str_contains($x, $y) || str_contains($y, $x))) return true;      // SOJI / OLUSOJI
+        if ($m >= 6 && abs($lx - $ly) <= 1 && levenshtein($x, $y) <= 1) return true;     // ADEKUJO / ADEKUNJO
+        return false;
+    }
+
+    /** Known people who share at least one similar name word. */
+    private function candidates(array $tokens): array
+    {
+        $ids = [];
+        foreach ($tokens as $t) {
+            foreach ($this->nearTokens($t) as $d) {
+                foreach ($this->tokIndex[$d] as $id) {
+                    $ids[$id] = ($ids[$id] ?? 0) + 1;
+                }
+            }
+        }
+        arsort($ids);
+        return array_slice(array_keys($ids), 0, 300);
+    }
+
+    private function nearTokens(string $t): array
+    {
+        if (!isset($this->near[$t])) {
+            $this->near[$t] = [];
+            foreach ($this->tokList as $d) {
+                if ($this->tokEq($t, $d)) $this->near[$t][] = $d;
+            }
+        }
+        return $this->near[$t];
+    }
+
+    private function register(array $p, string $label): void
+    {
+        $id = count($this->people);
+        $this->people[] = $p + ['label' => $label];
+
+        if ($p['fno'])   $this->byFno[$p['fno']]     ??= $id;
+        if ($p['nin'])   $this->byNin[$p['nin']]     ??= $id;
+        if ($p['phone']) $this->byPhone[$p['phone']][] = $id;
+
+        foreach ($p['tokens'] as $t) {
+            if (!isset($this->tokIndex[$t])) {
+                $this->tokIndex[$t] = [];
+                $this->tokList[] = $t;
+                foreach ($this->near as $k => $list) {                 // keep the similarity cache current
+                    if ($this->tokEq($k, $t)) $this->near[$k][] = $t;
+                }
+            }
+            $this->tokIndex[$t][] = $id;
         }
     }
 
-    private function person($sname, $fname, $fno, $nin, $phone, $dob): array
+    private function person($sname, $fname, $oname, $fno, $nin, $phone, $dob): array
     {
-        $s = $this->key($sname);
-        $f = $this->key($fname);
         $ninD = preg_replace('/\D/', '', (string) $nin);
-
         return [
-            'fno'   => $fno ? strtoupper(str_replace(' ', '', (string) $fno)) : null,
-            'nin'   => strlen($ninD) === 11 ? $ninD : null,
-            'phone' => $this->normPhone((string) $phone),
-            'dob'   => $dob ? substr((string) $dob, 0, 10) : null,
-            'names' => ($s !== '' && $f !== '') ? ["$s|$f", "$f|$s"] : [],   // surname/first name in either order
+            'fno'    => $fno ? strtoupper(str_replace(' ', '', (string) $fno)) : null,
+            'nin'    => strlen($ninD) === 11 ? $ninD : null,
+            'phone'  => $this->normPhone((string) $phone),
+            'dob'    => $dob ? substr((string) $dob, 0, 10) : null,
+            'tokens' => $this->tokens($sname, $fname, $oname),
         ];
+    }
+
+    /** Name words in capitals, without titles, ranks or one-letter initials. */
+    private function tokens(...$parts): array
+    {
+        $out = [];
+        foreach ($parts as $s) {
+            foreach (preg_split('/[^A-Z0-9]+/', strtoupper((string) $s), -1, PREG_SPLIT_NO_EMPTY) as $t) {
+                if (strlen($t) < 2 || in_array($t, self::TITLES, true)) continue;
+                $out[$t] = true;
+            }
+        }
+        return array_keys($out);
+    }
+
+    private function stripTitles(string $s): string
+    {
+        $words = preg_split('/\s+/', trim($s), -1, PREG_SPLIT_NO_EMPTY);
+        $kept  = array_filter($words, fn ($w) => !in_array(strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $w)), self::TITLES, true));
+        return implode(' ', $kept);
     }
 
     // ------------------------------------------------------------------ reading helpers
 
-    /** Find the sheet and row holding the SURNAME / FIRST NAME headings and map the columns. */
     private function findTable(array $sheets): array
     {
         $aliases = [
@@ -260,7 +336,7 @@ class PersonnelBulkImportController extends Controller
     private function text($v): string
     {
         if ($v === null) return '';
-        if (is_float($v) || is_int($v)) return sprintf('%.0f', $v);          // long numbers (NIN, phone) without 1.2E+10
+        if (is_float($v) || is_int($v)) return sprintf('%.0f', $v);
         return trim(preg_replace('/\s+/', ' ', (string) $v));
     }
 
@@ -271,7 +347,7 @@ class PersonnelBulkImportController extends Controller
     {
         $d = preg_replace('/\D/', '', $s);
         if (strlen($d) === 13 && str_starts_with($d, '234')) $d = '0' . substr($d, 3);
-        if (strlen($d) === 10) $d = '0' . $d;                                // Excel dropped the leading zero
+        if (strlen($d) === 10) $d = '0' . $d;
         return strlen($d) === 11 ? $d : null;
     }
 
@@ -279,12 +355,12 @@ class PersonnelBulkImportController extends Controller
     {
         if ($v === null || $v === '') return null;
         try {
-            if (is_numeric($v) && $v > 1000 && $v < 80000) {                  // Excel serial date
+            if (is_numeric($v) && $v > 1000 && $v < 80000) {
                 return Carbon::create(1899, 12, 30)->addDays((int) $v)->format('Y-m-d');
             }
             $s = trim((string) $v);
             if (preg_match('#^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$#', $s, $m)) {
-                return Carbon::createSafe((int) $m[3], (int) $m[2], (int) $m[1])?->format('Y-m-d');   // day/month/year
+                return Carbon::createSafe((int) $m[3], (int) $m[2], (int) $m[1])?->format('Y-m-d');
             }
             if (preg_match('#^\d{4}-\d{2}-\d{2}#', $s)) return substr($s, 0, 10);
         } catch (\Throwable) {}
