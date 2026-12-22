@@ -78,10 +78,19 @@ const BulkAssignModal: React.FC<{ onClose: () => void; onDone: () => void }> = (
                   </thead>
                   <tbody>
                     {result.plan.map(p => (
-                      <tr key={p.email} className="border-t">
-                        <td className="p-2">{p.row}</td><td className="p-2">{p.label}</td><td className="p-2">{p.email}</td>
-                        <td className="p-2">{p.role === 'area_admin' ? 'Area admin' : 'Zonal admin'}</td><td className="p-2">{p.scope}</td>
-                      </tr>
+                    //   <tr key={p.email} className="border-t">
+                    //     <td className="p-2">{p.row}</td><td className="p-2">{p.label}</td><td className="p-2">{p.email}</td>
+                    //     <td className="p-2">{p.role === 'area_admin' ? 'Area admin' : 'Zonal admin'}</td><td className="p-2">{p.scope}</td>
+                    //   </tr>
+                        <tr key={p.email} className="border-t">
+                            <td className="p-2">{p.row}</td>
+                            <td className="p-2">{p.label}</td>
+                            <td className="p-2">{p.email}</td>
+                            <td className="p-2 font-mono">{p.fno}</td>
+                            <td className="p-2">{p.person}</td>
+                            <td className="p-2">{p.role === 'area_admin' ? 'Area admin' : 'Zonal admin'}</td>
+                            <td className="p-2">{p.scope}</td>
+                        </tr>
                     ))}
                   </tbody>
                 </table>
