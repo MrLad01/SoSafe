@@ -627,7 +627,7 @@ const BiodataDisplay: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
           <h2 className="text-xl sm:text-2xl font-bold">Biodata Records</h2>
           {user?.role === 'superadmin' && (
-            <>
+            <div className='flex gap-2 items-center'>
               <button onClick={() => setShowImport(true)} className="px-4 py-2 border border-green-600 text-green-700 rounded-lg hover:bg-green-50">
                 Bulk upload
               </button>
@@ -637,7 +637,7 @@ const BiodataDisplay: React.FC = () => {
                 <Download className="h-4 w-4 mr-2" />
                 {hasFilters || search ? `Download Filtered (${totalRecords.toLocaleString()})` : 'Download All Records'}
               </button>
-            </>
+            </div>
           )}
         </div>
 
