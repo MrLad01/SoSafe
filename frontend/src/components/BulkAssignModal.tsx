@@ -5,10 +5,10 @@ import { apiError } from '../utils/apiError';
 
 const API = 'https://sosafe.onrender.com/api';
 
-interface Plan { row: number; label: string; email: string; fno: string; person: string; role: string; scope: string }
+interface Plan { row: number; label: string; email: string; fno: string; person: string; role: string; scope: string; action: 'create' | 'reassign' | 'update_scope'; previous_fno?: string | null; }
 interface Result {
   dry_run: boolean; created: number; plan: Plan[]; not_done: number;
-  warnings: string[]; warnings_total: number;
+  warnings: string[]; warnings_total: number; unchanged?: number;
   passwords: {fno: string; email: string; password: string }[];
 }
 
@@ -45,6 +45,8 @@ const BulkAssignModal: React.FC<{ onClose: () => void; onDone: () => void }> = (
 
   const applied = !!result && !result.dry_run;
 
+  const count = (a: string) => result?.plan.filter(p => p.action === a).length ?? 0;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg bg-white p-6" onClick={e => e.stopPropagation()}>
@@ -66,15 +68,21 @@ const BulkAssignModal: React.FC<{ onClose: () => void; onDone: () => void }> = (
         {result && (
           <div className="space-y-3 text-sm">
             <div className="rounded border border-green-200 bg-green-50 p-3">
-              <p className="font-semibold">{applied ? `${result.created} accounts created` : `Preview: ${result.plan.length} accounts will be created`}</p>
-              <p className="text-gray-600">{result.not_done} rows not marked “done” were ignored</p>
+              {/* <p className="font-semibold">{applied ? `${result.created} accounts created` : `Preview: ${result.plan.length} accounts will be created`}</p>
+              <p className="text-gray-600">{result.not_done} rows not marked “done” were ignored</p> */}
+                <p className="font-semibold">
+                    {applied ? 'Applied' : 'Preview'}: {count('create')} new · {count('reassign')} reassigned · {count('update_scope')} scope changes
+                </p>
+                <p className="text-gray-600">
+                    {result.unchanged ?? 0} unchanged · {result.not_done} rows not marked “done” were ignored
+                </p>
             </div>
 
             {result.plan.length > 0 && (
               <div className="max-h-56 overflow-auto rounded border border-gray-200">
                 <table className="w-full text-xs">
                   <thead className="bg-gray-50 text-left text-gray-500">
-                    <tr><th className="p-2">Row</th><th className="p-2">Sheet name</th><th className="p-2">Email</th><th className="p-2">Form no</th><th className="p-2">Person</th><th className="p-2">Role</th><th className="p-2">Responsible for</th></tr>
+                    <tr><th className="p-2">Row</th><th className="p-2">Sheet name</th><th className="p-2">Email</th><th className="p-2">Form no</th><th className="p-2">Person</th><th className="p-2">Role</th><th className="p-2">Responsible for</th><th className="p-2">Action</th></tr>
                   </thead>
                   <tbody>
                     {result.plan.map(p => (
@@ -90,6 +98,11 @@ const BulkAssignModal: React.FC<{ onClose: () => void; onDone: () => void }> = (
                             <td className="p-2">{p.person}</td>
                             <td className="p-2">{p.role === 'area_admin' ? 'Area admin' : 'Zonal admin'}</td>
                             <td className="p-2">{p.scope}</td>
+                            <td className="p-2">
+                                {p.action === 'create' ? 'New'
+                                    : p.action === 'reassign' ? `Reassign (was ${p.previous_fno ?? '—'})`
+                                    : 'Scope change'}
+                            </td>
                         </tr>
                     ))}
                   </tbody>
